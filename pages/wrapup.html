@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Your AO3 Wrap-up — AO3 Enhancer</title>
+  <style>
+    :root {
+      --ao3-red: #990000;
+      --ao3-link: #2a5f8b;
+      --ao3-text: #2c2c2c;
+      --ao3-muted: #666;
+      --ao3-border: #ccc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font: 87.5%/1.4 "Lucida Grande", "Lucida Sans Unicode", Verdana, Helvetica, sans-serif;
+      color: var(--ao3-text);
+      background: #f5f5f5;
+      margin: 0;
+      padding: 0;
+    }
+
+    #header {
+      background: var(--ao3-red);
+      color: #fff;
+      padding: 1em 2em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.8em;
+    }
+
+    #header h1 {
+      margin: 0;
+      font-size: 1.4em;
+    }
+
+    #header label { color: rgba(255,255,255,0.85); margin-right: 0.4em; }
+
+    #header select {
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border-radius: 3px;
+      padding: 0.25em 0.5em;
+      font: inherit;
+    }
+
+    #main {
+      max-width: 800px;
+      margin: 2em auto;
+      padding: 0 1.5em;
+    }
+
+    .stat-cards {
+      display: flex;
+      gap: 1em;
+      margin-bottom: 2em;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      flex: 1;
+      min-width: 180px;
+      background: #fff;
+      border: 1px solid var(--ao3-border);
+      border-radius: 4px;
+      padding: 1.2em 1.5em;
+      text-align: center;
+    }
+
+    .stat-card .stat-label {
+      font-size: 0.85em;
+      color: var(--ao3-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: block;
+      margin-bottom: 0.4em;
+    }
+
+    .stat-card .stat-value {
+      font-size: 2em;
+      font-weight: bold;
+      color: var(--ao3-red);
+      line-height: 1.1;
+    }
+
+    .stat-card .stat-sub {
+      font-size: 0.8em;
+      color: var(--ao3-muted);
+      margin-top: 0.2em;
+    }
+
+    .top-lists {
+      display: flex;
+      gap: 1.5em;
+      flex-wrap: wrap;
+      margin-bottom: 2em;
+    }
+
+    .top-list {
+      flex: 1;
+      min-width: 220px;
+      background: #fff;
+      border: 1px solid var(--ao3-border);
+      border-radius: 4px;
+      padding: 1em 1.2em;
+    }
+
+    .top-list h2 {
+      font-size: 0.95em;
+      color: var(--ao3-red);
+      margin: 0 0 0.7em;
+      border-bottom: 1px solid var(--ao3-border);
+      padding-bottom: 0.4em;
+    }
+
+    .top-list ol {
+      margin: 0;
+      padding: 0 0 0 1.2em;
+    }
+
+    .top-list li {
+      margin-bottom: 0.4em;
+      font-size: 0.9em;
+      line-height: 1.3;
+    }
+
+    .top-list li .count {
+      color: var(--ao3-muted);
+      font-size: 0.85em;
+    }
+
+    footer {
+      border-top: 1px solid var(--ao3-border);
+      padding: 1em 2em;
+      font-size: 0.85em;
+      color: var(--ao3-muted);
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      gap: 1.5em;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    footer a { color: var(--ao3-link); }
+
+    #empty-state {
+      text-align: center;
+      padding: 3em 2em;
+      color: var(--ao3-muted);
+    }
+
+    #empty-state h2 { color: var(--ao3-red); margin-bottom: 0.5em; }
+
+    #empty-state a {
+      display: inline-block;
+      margin-top: 1em;
+      background: var(--ao3-red);
+      color: #fff;
+      padding: 0.4em 1em;
+      border-radius: 3px;
+      text-decoration: none;
+    }
+
+    .cap-note {
+      font-size: 0.82em;
+      color: var(--ao3-muted);
+      font-style: italic;
+      margin-top: 1em;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="header">
+    <h1>Your AO3 wrap-up</h1>
+    <div>
+      <label for="year-select">Time range:</label>
+      <select id="year-select">
+        <option value="all">All time</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="empty-state" hidden>
+      <h2>No history data yet</h2>
+      <p>Visit your AO3 History page to start building the reading index.</p>
+      <a id="open-history-btn" href="#">Open my AO3 History</a>
+    </div>
+
+    <div id="content" hidden>
+      <div class="stat-cards">
+        <div class="stat-card">
+          <span class="stat-label">Fics read</span>
+          <div class="stat-value" id="stat-fics">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Words read</span>
+          <div class="stat-value" id="stat-words">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Estimated time</span>
+          <div class="stat-value" id="stat-time">—</div>
+          <div class="stat-sub" title="AO3 records only your last visit per work; this estimate uses your reading-speed setting × total word count.">ⓘ approx.</div>
+        </div>
+      </div>
+
+      <div class="top-lists">
+        <div class="top-list">
+          <h2>Top fandoms</h2>
+          <ol id="top-fandoms"></ol>
+        </div>
+        <div class="top-list">
+          <h2>Top relationships</h2>
+          <ol id="top-ships"></ol>
+        </div>
+        <div class="top-list">
+          <h2>Top tags</h2>
+          <ol id="top-tags"></ol>
+        </div>
+      </div>
+
+      <p class="cap-note" id="cap-note" hidden>
+        Fic count is accurate, but detailed stats (words, fandoms, tags) are based on your
+        indexed reads only. Visit your <a href="#" id="cap-note-history-link">AO3 History page</a>
+        to index more.
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <span>Reading speed: <strong id="footer-wpm">238</strong> wpm — <a href="#" id="change-speed-link">change in popup</a></span>
+    <a href="#" id="refresh-link">↻ Refresh data</a>
+  </footer>
+
+  <script src="wrapup.js"></script>
+</body>
+</html>

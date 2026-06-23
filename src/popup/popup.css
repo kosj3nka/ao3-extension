@@ -1,0 +1,585 @@
+/* AO3 Enhancer popup — mirrors AO3 Reverb skin */
+
+:root {
+  --ao3-red: #990000;
+  --ao3-red-dark: #700000;
+  --ao3-link: #2a5f8b;
+  --ao3-text: #2c2c2c;
+  --ao3-border: #ccc;
+  --ao3-border-dark: #999;
+  --ao3-bg: #fff;
+  --ao3-bg-alt: #f5f5f5;
+  --ao3-bg-header: #990000;
+  --ao3-muted: #666;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font: 75%/1.286 "Lucida Grande", "Lucida Sans Unicode", Verdana, Helvetica, sans-serif;
+  color: var(--ao3-text);
+  background: var(--ao3-bg);
+  margin: 0;
+  width: 500px;
+  display: flex;
+  flex-direction: column;
+  max-height: 600px;
+}
+
+a:link,
+a:visited {
+  color: var(--ao3-link);
+}
+
+a.button:link,
+a.button:visited {
+  color: #fff;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* ── Header ── */
+
+#header {
+  background: var(--ao3-bg-header);
+  padding: 0.6em 0 0 1em;
+  display: flex;
+  align-items: stretch;
+}
+
+#header-left {
+  flex: 1;
+}
+
+#header .heading {
+  color: #fff;
+  font-size: 1.1em;
+  font-weight: bold;
+  margin: 0 0 0.4em;
+  letter-spacing: 0.02em;
+}
+
+#header-logo {
+  display: block;
+  height: 50px;
+  width: auto;
+  align-self: center;
+  padding: 0 0.7em;
+}
+
+/* Tab navigation — mirrors AO3's ul.navigation.actions */
+
+#tabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0;
+  border-bottom: none;
+}
+
+#tabs li a {
+  display: block;
+  padding: 0.4em 0.9em;
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  font-size: 0.95em;
+  border-radius: 3px 3px 0 0;
+  transition: background 0.1s, color 0.1s;
+}
+
+#tabs li a:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+#tabs li.current a {
+  background: var(--ao3-bg);
+  color: var(--ao3-red);
+  font-weight: bold;
+}
+
+/* ── Main content ── */
+
+#main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.8em 1em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ao3-border) transparent;
+}
+
+/* ── Fieldsets — AO3 form style ── */
+
+fieldset {
+  border: 1px solid var(--ao3-border);
+  border-radius: 3px;
+  margin: 0 0 0.8em;
+  padding: 0.5em 0.8em 0.8em;
+}
+
+fieldset fieldset {
+  margin-top: 0.5em;
+}
+
+legend {
+  font-weight: bold;
+  color: var(--ao3-red);
+  padding: 0 0.3em;
+  font-size: 0.95em;
+}
+
+dl {
+  margin: 0.3em 0 0;
+}
+
+dt {
+  font-weight: bold;
+  margin-top: 0.6em;
+  font-size: 0.92em;
+  color: var(--ao3-text);
+}
+
+dt:first-child {
+  margin-top: 0.2em;
+}
+
+dd {
+  margin: 0.2em 0 0;
+}
+
+/* ── Form elements — AO3 style ── */
+
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  border: 1px solid var(--ao3-border-dark);
+  border-radius: 2px;
+  padding: 0.25em 0.4em;
+  font: inherit;
+  font-size: 1em;
+  color: var(--ao3-text);
+  background: #fff;
+}
+
+input[type="text"]:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--ao3-link);
+  outline-offset: 1px;
+}
+
+input[type="range"] {
+  vertical-align: middle;
+  accent-color: var(--ao3-red);
+  width: 180px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ao3-red);
+  margin-right: 0.25em;
+}
+
+label {
+  cursor: pointer;
+}
+
+/* AO3 button style */
+.button,
+button.ao3e {
+  display: inline-block;
+  background: var(--ao3-red);
+  color: #fff;
+  border: 1px solid var(--ao3-red-dark);
+  border-radius: 2px;
+  padding: 0.25em 0.7em;
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1.4;
+  transition: background 0.1s;
+}
+
+.button:hover,
+button.ao3e:hover {
+  background: var(--ao3-red-dark);
+  color: #fff;
+  text-decoration: none;
+}
+
+.button:disabled,
+button.ao3e:disabled {
+  background: #bbb;
+  border-color: #aaa;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Inline text-only button (e.g. "Read more") */
+.ao3e-text-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline dotted;
+}
+
+.ao3e-text-btn:hover {
+  color: #fff;
+}
+
+small {
+  color: var(--ao3-muted);
+  font-size: 0.9em;
+}
+
+code {
+  font-family: monospace;
+  background: #f0f0f0;
+  padding: 0 0.2em;
+  border-radius: 2px;
+}
+
+/* ── Chip list (blocked items, word replacer pairs) ── */
+
+.ao3e-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  margin-top: 0.35em;
+  min-height: 0;
+}
+
+.ao3e-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #eee;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  padding: 0.1em 0.5em 0.1em 0.6em;
+  font-size: 0.88em;
+  gap: 0.3em;
+  max-width: 200px;
+  overflow: hidden;
+}
+
+.ao3e-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ao3e-chip-remove {
+  background: none;
+  border: none;
+  color: var(--ao3-muted);
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.1em;
+  flex-shrink: 0;
+}
+
+.ao3e-chip-remove:hover {
+  color: var(--ao3-red);
+}
+
+/* ── Input + button row ── */
+
+.ao3e-input-row {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  margin-top: 0.3em;
+}
+
+.ao3e-input-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Word replacer pair list ── */
+
+.ao3e-wr-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4em 0 0.4em;
+}
+
+.ao3e-wr-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 0.9em;
+}
+
+.ao3e-wr-list li:last-child {
+  border-bottom: none;
+}
+
+.ao3e-wr-find {
+  color: var(--ao3-muted);
+  font-style: italic;
+}
+
+.ao3e-wr-arrow {
+  color: var(--ao3-muted);
+}
+
+.ao3e-wr-replace {
+  font-weight: bold;
+  flex: 1;
+}
+
+/* ── Saved searches ── */
+
+.ao3e-saved-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ao3e-saved-row {
+  border-bottom: 1px solid #f0f0f0;
+  padding: 0.4em 0;
+}
+
+.ao3e-saved-row:last-child {
+  border-bottom: none;
+}
+
+.ao3e-saved-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.ao3e-saved-toggle {
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ao3-link);
+  padding: 0;
+  text-align: left;
+  flex: 1;
+  font-size: 0.95em;
+}
+
+.ao3e-saved-badge {
+  background: var(--ao3-red);
+  color: #fff;
+  border-radius: 10px;
+  padding: 0.05em 0.45em;
+  font-size: 0.8em;
+  font-weight: bold;
+}
+
+.ao3e-saved-delete {
+  background: none;
+  border: none;
+  color: var(--ao3-muted);
+  cursor: pointer;
+  font-size: 1.1em;
+  padding: 0 0.1em;
+  line-height: 1;
+}
+
+.ao3e-saved-delete:hover {
+  color: var(--ao3-red);
+}
+
+.ao3e-saved-body {
+  padding: 0.4em 0 0.2em 1.2em;
+  font-size: 0.88em;
+  color: var(--ao3-muted);
+}
+
+.ao3e-saved-filters {
+  list-style: none;
+  margin: 0 0 0.5em;
+  padding: 0;
+}
+
+.ao3e-saved-filters li {
+  margin-bottom: 0.15em;
+  color: var(--ao3-text);
+  word-break: break-word;
+}
+
+.ao3e-filter-label {
+  color: var(--ao3-muted);
+}
+
+.ao3e-saved-no-filters {
+  margin: 0 0 0.4em;
+  color: var(--ao3-muted);
+}
+
+.ao3e-saved-open {
+  margin: 0.3em 0 0;
+}
+
+/* ── Wrapped tab stats ── */
+
+.ao3e-stats {
+  margin: 0.5em 0;
+}
+
+.ao3e-stats-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  margin-bottom: 0.8em;
+}
+
+.ao3e-stat-row {
+  display: flex;
+  gap: 0.5em;
+}
+
+.ao3e-stat-label {
+  color: var(--ao3-muted);
+  min-width: 120px;
+}
+
+.ao3e-stat-value {
+  font-weight: bold;
+  color: var(--ao3-text);
+}
+
+/* ── Empty state ── */
+
+.ao3e-empty {
+  color: var(--ao3-muted);
+  font-style: italic;
+  font-size: 0.92em;
+  padding: 0.6em 0;
+  margin: 0;
+}
+
+/* ── Cache status ── */
+
+#cache-status {
+  color: var(--ao3-muted);
+}
+
+/* ── Reading speed row ── */
+
+.ao3e-speed-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+#reading-speed-value {
+  font-weight: bold;
+  width: 3.2em;
+  text-align: center;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: text;
+  -moz-appearance: textfield;
+}
+#reading-speed-value:focus {
+  outline: none;
+  border-bottom-color: var(--ao3-red);
+}
+#reading-speed-value::-webkit-inner-spin-button,
+#reading-speed-value::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ── Footer ── */
+
+#footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--ao3-border);
+  background: var(--ao3-bg-header);
+  display: flex;
+  flex-direction: column;
+}
+
+#footer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45em 1em;
+}
+
+#read-more-content {
+  padding: 0.6em 1em;
+  background: #fdf6e3;
+  border-top: 1px solid #e8d8a0;
+  font-size: 0.88em;
+  line-height: 1.6;
+  color: var(--ao3-text);
+}
+
+/* ── Autocomplete dropdown ── */
+
+.ao3e-autocomplete {
+  position: relative;
+}
+
+.ao3e-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border: 1px solid var(--ao3-border-dark);
+  border-top: none;
+  border-radius: 0 0 2px 2px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  z-index: 100;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.ao3e-dropdown li {
+  padding: 0.25em 0.5em;
+  cursor: pointer;
+  font-size: 0.92em;
+}
+
+.ao3e-dropdown li:hover,
+.ao3e-dropdown li.focused {
+  background: #f0f4f8;
+  color: var(--ao3-link);
+}
+
+/* ── Scrollbar ── */
+
+#main::-webkit-scrollbar {
+  width: 6px;
+}
+
+#main::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#main::-webkit-scrollbar-thumb {
+  background: var(--ao3-border);
+  border-radius: 3px;
+}

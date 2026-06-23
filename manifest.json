@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "AO3 Enhancer",
+  "version": "0.1.0",
+  "description": "Quality-of-life enhancements for Archive of Our Own",
+  "icons": {
+    "16":  "icons/cat-16.png",
+    "32":  "icons/cat-32.png",
+    "48":  "icons/cat-48.png",
+    "128": "icons/cat-128.png"
+  },
+  "permissions": ["storage", "unlimitedStorage"],
+  "optional_permissions": ["history"],
+  "host_permissions": ["*://archiveofourown.org/*"],
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "scripts": ["src/background/service-worker.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://archiveofourown.org/*"],
+      "js": [
+        "src/content/storage.js",
+        "src/content/features/f1-multi-rating.js",
+        "src/content/features/f2-or-tags.js",
+        "src/content/features/f3-main-ship.js",
+        "src/content/features/f4-default-language.js",
+        "src/content/features/f5-hide-single.js",
+        "src/content/features/f6-hide-read.js",
+        "src/content/features/f7-reading-time.js",
+        "src/content/features/f8-words-per-chapter.js",
+        "src/content/features/f9-chapter-indicator.js",
+        "src/content/features/f10-word-replacer.js",
+        "src/content/features/f11-block-lists.js",
+        "src/content/features/f12-pagination.js",
+        "src/content/features/f13-save-search.js",
+        "src/content/features/f14-new-count.js",
+        "src/content/features/f15-history-cache.js",
+        "src/content/features/f16-history-filter.js",
+        "src/content/features/f18-wrapup.js",
+        "src/content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "AO3 Enhancer",
+    "default_icon": {
+      "16":  "icons/cat-16.png",
+      "32":  "icons/cat-32.png",
+      "48":  "icons/cat-48.png",
+      "128": "icons/cat-128.png"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["pages/wrapup.html", "data/languages.json"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ao3e@gitaprojic.com",
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": ["none"],
+        "optional": []
+      }
+    }
+  }
+}

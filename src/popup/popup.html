@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AO3 Enhancer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <div id="header" role="banner">
+    <div id="header-left">
+      <p class="heading">AO3 Enhancer</p>
+      <ul id="tabs" role="tablist">
+        <li class="current" data-tab="settings" role="tab"><a href="#" tabindex="0">Settings</a></li>
+        <li data-tab="saved" role="tab"><a href="#" tabindex="-1">Saved</a></li>
+        <li data-tab="word-replacer" role="tab"><a href="#" tabindex="-1">Word Replacer</a></li>
+        <li data-tab="wrapped" role="tab"><a href="#" tabindex="-1">AO3 Wrapped</a></li>
+      </ul>
+    </div>
+    <img src="../../icons/cat.png" alt="" id="header-logo">
+  </div>
+
+  <!-- ── Main ── -->
+  <div id="main" role="main">
+
+    <!-- ────────────────────────────────────────────── -->
+    <!-- TAB 1: Settings                               -->
+    <!-- ────────────────────────────────────────────── -->
+    <div class="tab-content" id="tab-settings" role="tabpanel">
+
+      <fieldset>
+        <legend>Preferences</legend>
+        <dl>
+
+          <dt><label for="default-language">Default search language</label></dt>
+          <dd>
+            <select id="default-language">
+              <option value="">(none — don't auto-select)</option>
+            </select>
+          </dd>
+
+          <dt><label for="reading-speed">Reading speed</label></dt>
+          <dd>
+            <div class="ao3e-speed-row">
+              <input type="range" id="reading-speed" min="100" max="600" value="238" step="1">
+              <input type="number" id="reading-speed-value" min="100" max="600" value="238"> wpm
+            </div>
+            <small>Not sure? <a href="https://www.readingsoft.com/" target="_blank">Test your reading speed</a></small>
+          </dd>
+
+          <dt>
+            <label>
+              <input type="checkbox" id="browser-history">
+              Also check browser history
+            </label>
+          </dt>
+          <dd>
+            <small>This extension filters read works with AO3 history and browser history (if you opened the link to a work).</small>
+          </dd>
+
+          <dt>History cache</dt>
+          <dd>
+            <span id="cache-status">Not built</span> — <a href="#" id="refresh-cache">Refresh</a>
+          </dd>
+
+        </dl>
+      </fieldset>
+
+      <!-- Block lists -->
+      <fieldset>
+        <legend>Always-block lists</legend>
+
+        <dl>
+          <dt>Apply blocked tags on:</dt>
+          <dd>
+            <label><input type="radio" name="blocked-tags-scope" value="all"> all AO3 pages</label>
+            &nbsp;
+            <label><input type="radio" name="blocked-tags-scope" value="searchOnly"> only in search results</label>
+          </dd>
+        </dl>
+
+        <!-- Tags -->
+        <fieldset>
+          <legend>Tags</legend>
+          <div class="ao3e-autocomplete">
+            <div class="ao3e-input-row">
+              <input type="text" id="block-tag-input" placeholder="Type a tag…" autocomplete="off">
+              <button class="button" id="block-tag-add" disabled>Add</button>
+            </div>
+            <ul class="ao3e-dropdown" id="block-tag-dropdown" hidden></ul>
+          </div>
+          <div class="ao3e-chip-list" id="blocked-tags-list"></div>
+        </fieldset>
+
+        <!-- Characters -->
+        <fieldset>
+          <legend>Characters</legend>
+          <div class="ao3e-autocomplete">
+            <div class="ao3e-input-row">
+              <input type="text" id="block-char-input" placeholder="Type a character…" autocomplete="off">
+              <button class="button" id="block-char-add" disabled>Add</button>
+            </div>
+            <ul class="ao3e-dropdown" id="block-char-dropdown" hidden></ul>
+          </div>
+          <div class="ao3e-chip-list" id="blocked-chars-list"></div>
+        </fieldset>
+
+        <!-- Relationships -->
+        <fieldset>
+          <legend>Relationships</legend>
+          <div class="ao3e-autocomplete">
+            <div class="ao3e-input-row">
+              <input type="text" id="block-rel-input" placeholder="Type a relationship…" autocomplete="off">
+              <button class="button" id="block-rel-add" disabled>Add</button>
+            </div>
+            <ul class="ao3e-dropdown" id="block-rel-dropdown" hidden></ul>
+          </div>
+          <div class="ao3e-chip-list" id="blocked-rels-list"></div>
+        </fieldset>
+
+        <!-- Authors (no autocomplete — AO3 has no public user endpoint) -->
+        <fieldset>
+          <legend>Authors</legend>
+          <div class="ao3e-input-row">
+            <input type="text" id="block-author-input" placeholder="Type an author…" autocomplete="off">
+            <button class="button" id="block-author-add" disabled>Add</button>
+          </div>
+          <div class="ao3e-chip-list" id="blocked-authors-list"></div>
+        </fieldset>
+
+      </fieldset>
+    </div>
+
+    <!-- ────────────────────────────────────────────── -->
+    <!-- TAB 2: Saved                                  -->
+    <!-- ────────────────────────────────────────────── -->
+    <div class="tab-content" id="tab-saved" role="tabpanel" hidden>
+      <p class="ao3e-empty" id="saved-empty">
+        No saved searches yet. Save one from any AO3 search or results page.
+      </p>
+      <ul class="ao3e-saved-list" id="saved-list"></ul>
+    </div>
+
+    <!-- ────────────────────────────────────────────── -->
+    <!-- TAB 3: Word Replacer                          -->
+    <!-- ────────────────────────────────────────────── -->
+    <div class="tab-content" id="tab-word-replacer" role="tabpanel" hidden>
+      <fieldset>
+        <legend>Word Replacer</legend>
+        <div class="ao3e-input-row">
+          <input type="text" id="wr-find" placeholder="Find" style="flex:1">
+          <span style="color:#999">→</span>
+          <input type="text" id="wr-replace" placeholder="Replace" style="flex:1">
+          <button class="button" id="wr-add" disabled>Add</button>
+        </div>
+        <ul class="ao3e-wr-list" id="wr-list"></ul>
+        <small>Replacements apply inside fic text only (<code>.userstuff</code>), case-insensitive.</small>
+      </fieldset>
+    </div>
+
+    <!-- ────────────────────────────────────────────── -->
+    <!-- TAB 4: AO3 Wrapped                            -->
+    <!-- ────────────────────────────────────────────── -->
+    <div class="tab-content" id="tab-wrapped" role="tabpanel" hidden>
+      <fieldset>
+        <legend>AO3 Wrapped</legend>
+        <dl>
+          <dt><label for="wrapped-year">Time range</label></dt>
+          <dd>
+            <select id="wrapped-year">
+              <option value="all">All time</option>
+            </select>
+          </dd>
+        </dl>
+        <div class="ao3e-stats" id="wrapped-stats">
+          <p class="ao3e-empty" id="wrapped-empty">
+            No history data yet.
+            <a href="#" id="open-history-link">Open your AO3 History</a> to start indexing.
+          </p>
+        </div>
+        <button class="button" id="open-wrapup">📊 View full wrap-up</button>
+      </fieldset>
+    </div>
+
+  </div><!-- /#main -->
+
+  <!-- ── Footer (always visible, never scrolls) ── -->
+  <div id="footer">
+    <div id="footer-actions">
+      <a href="https://buymeacoffee.com/gitaprojicx" target="_blank" class="button">☕ Buy me a coffee</a>
+      <button class="ao3e-text-btn" id="read-more-toggle">Read more ▾</button>
+    </div>
+    <div id="read-more-content" hidden>
+      Hi there :3 I hope you enjoy my extension, if you have any comments, complaints or
+      suggestions reach out to me on X:
+      <a href="https://x.com/artemisPoser" target="_blank">@artemisPoser</a>.
+      I have more projects you can check out and support me as a high schooler trying to make ends meet.
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

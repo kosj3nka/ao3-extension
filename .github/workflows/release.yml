@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install web-ext
+        run: npm install -g web-ext
+
+      - name: Read version
+        id: version
+        run: echo "version=$(node -p "require('./manifest.json').version")" >> $GITHUB_OUTPUT
+
+      - name: Build Chrome zip
+        run: |
+          mkdir -p dist
+          zip -r dist/ao3e-chrome-${{ steps.version.outputs.version }}.zip . \
+            --exclude="build.js" \
+            --exclude="dist/*" \
+            --exclude=".git/*" \
+            --exclude=".gitignore" \
+            --exclude="docs/*" \
+            --exclude="node_modules/*" \
+            --exclude=".github/*" \
+            --exclude=".web-ext-artifacts/*"
+
+      - name: Build & sign Firefox zip
+        run: |
+          web-ext sign \
+            --source-dir=. \
+            --artifacts-dir=dist \
+            --channel=listed \
+            --api-key=${{ secrets.AMO_API_KEY }} \
+            --api-secret=${{ secrets.AMO_API_SECRET }} \
+            --ignore-files build.js dist .git .gitignore docs node_modules .github .web-ext-artifacts
+        continue-on-error: true
+
+      - name: Build unsigned Firefox zip (fallback)
+        run: |
+          web-ext build \
+            --source-dir=. \
+            --artifacts-dir=dist \
+            --filename="ao3e-firefox-${{ steps.version.outputs.version }}.zip" \
+            --overwrite-dest \
+            --ignore-files build.js dist .git .gitignore docs node_modules .github .web-ext-artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ao3e-chrome-${{ steps.version.outputs.version }}.zip
+            dist/ao3e-firefox-${{ steps.version.outputs.version }}.zip
+          generate_release_notes: true
