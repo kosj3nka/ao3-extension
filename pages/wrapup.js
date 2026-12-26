@@ -22,10 +22,18 @@
 
   document.getElementById('content').hidden = false;
 
+  const reads  = readWorkIds || {};
+  const allIds = [...new Set([...Object.keys(historyBlurbs), ...Object.keys(reads)])];
+
+  // Year a work was last read, or null if unknown. AO3 dates are whole minutes;
+  // anything else in readWorkIds is a "now" placeholder, not a real visit date.
+  const yearOf = id => {
+    const ts = Math.max(historyBlurbs[id]?.lastVisited || 0, reads[id] % 60000 === 0 ? reads[id] : 0);
+    return ts ? new Date(ts).getFullYear() : null;
+  };
+
   const years = [...new Set(
-    Object.values(historyBlurbs)
-      .map(b => b.lastVisited ? new Date(b.lastVisited).getFullYear() : null)
-      .filter(Boolean)
+    allIds.map(yearOf).filter(Boolean)
   )].sort((a, b) => b - a);
 
   const yearSelect = document.getElementById('year-select');
@@ -54,23 +62,12 @@
   }
 
   function render(year) {
-    const entries = Object.values(historyBlurbs).filter(b => {
-      if (year === 'all') return true;
-      return b.lastVisited && new Date(b.lastVisited).getFullYear() === Number(year);
-    });
+    const ids = allIds.filter(id => year === 'all' || yearOf(id) === Number(year));
+    const entries = ids.map(id => historyBlurbs[id]).filter(Boolean);
 
-    // Use readWorkIds as the authoritative fics count — it's synced continuously by
-    // the service worker and matches what the popup shows under "History cache".
-    // historyBlurbs may be smaller (capped at 200 pages) and is used only for metadata.
-    let ficsRead;
-    if (year === 'all') {
-      ficsRead = Math.max(totalRead, entries.length);
-    } else {
-      ficsRead = Math.max(
-        Object.values(readWorkIds || {}).filter(ts => new Date(ts).getFullYear() === Number(year)).length,
-        entries.length
-      );
-    }
+    // Every indexed work counts, matching "History cache" in the popup. historyBlurbs
+    // may be smaller (capped at 200 pages) and only supplies the detailed stats.
+    const ficsRead = ids.length;
     const wordsRead = entries.reduce((s, b) => s + (b.words || 0), 0);
     const totalMin = Math.round(wordsRead / wpm);
     const hours = Math.floor(totalMin / 60);

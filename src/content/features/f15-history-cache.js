@@ -19,73 +19,89 @@ ao3e.features.historyCache = {
     // The current page's blurbs are already in the DOM — merge them for free.
     await this._mergeVisiblePage();
 
-    const { historyCache } = await chrome.storage.local.get('historyCache');
-    const lastBuilt = historyCache?.lastBuiltAt || 0;
-
-    if (!lastBuilt) {
-      this._build(username, this.PAGE_CAP);   // first time → full background build
-    } else if (Date.now() - lastBuilt > this.STALE_MS) {
-      this._build(username, 2);               // stale → cheap top-up of the newest pages
+    let { historyCache } = await chrome.storage.local.get('historyCache');
+    if (!historyCache) {
+      await this._build(username, this.PAGE_CAP); // first time → full background build
+      return;
+    }
+    if (Date.now() - (historyCache.lastBuiltAt || 0) > this.STALE_MS) {
+      await this._build(username, 2);             // stale → cheap top-up of the newest pages
+      ({ historyCache } = await chrome.storage.local.get('historyCache'));
+    }
+    // Earlier build was cut short (rate limit, navigation) → continue where it stopped.
+    if (!historyCache.complete) {
+      await this._build(username, this.PAGE_CAP, this._nextPage(historyCache));
     }
   },
 
+  // First page not indexed yet. Caches saved before nextPage existed only have
+  // lastPageFetched, so continue from there.
+  _nextPage(cache) {
+    return cache?.nextPage || Math.max(1, cache?.lastPageFetched || 0);
+  },
+
   // ── Build ──────────────────────────────────────────────────────────────────
-  async _build(username, maxPages) {
+  // historyCache: { lastBuiltAt, lastPageFetched, nextPage, complete }
+  async _build(username, maxPages, startPage = 1) {
     if (this._building) return;
     this._building = true;
     try {
-      // Single read for both caches — avoids a race where a write lands between two reads.
-      const { historyBlurbs, readWorkIds } = await chrome.storage.local.get(['historyBlurbs', 'readWorkIds']);
-      const store = historyBlurbs || {};
-      const reads = readWorkIds   || {};
-      let lastPage = 0;
-
-      for (let page = 1; page <= maxPages; page++) {
+      for (let page = startPage; page <= maxPages; page++) {
         let doc;
-        if (page === 1 && document.querySelector('li.work.blurb')) {
+        if (page === 1 && this._isFirstHistoryPage()) {
           doc = document; // reuse the page we're already on
         } else {
-          let resp;
           try {
-            resp = await fetch(
+            const resp = await fetch(
               `https://archiveofourown.org/users/${encodeURIComponent(username)}/readings?page=${page}`,
               { credentials: 'include' });
+            if (!resp.ok) break; // 429/5xx → stop, resume on a later visit
+            doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
           } catch { break; }
-          if (!resp.ok) break; // 429/5xx → stop, resume on a later visit
-          doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
         }
+        if (doc.querySelector('input[name="user[login]"]')) break; // logged out, not end of history
 
-        const blurbs = doc.querySelectorAll('li.work.blurb');
-        if (!blurbs.length) break;
+        await this._mergeBlurbs(doc.querySelectorAll('li.work.blurb'));
 
-        blurbs.forEach(b => {
-          const e = this._parseBlurb(b);
-          if (!e) return;
-          store[e.workId] = e;
-          // Newer-wins: don't let a stale readings-page timestamp overwrite a fresher
-          // value the service worker already recorded for this work.
-          const prev = reads[e.workId] || 0;
-          const next = e.lastVisited   || 0;
-          reads[e.workId] = Math.max(prev, next) || Date.now();
-        });
+        // Save progress per page so leaving the History page never loses ground.
+        const { historyCache } = await chrome.storage.local.get('historyCache');
+        const cache = historyCache || {};
+        const next  = this._nextPage(cache);
+        const atEnd = !this._hasNextPage(doc) || page >= this.PAGE_CAP;
+        await chrome.storage.local.set({ historyCache: {
+          ...cache,
+          lastPageFetched: Math.max(cache.lastPageFetched || 0, page),
+          nextPage: page <= next ? Math.max(next, page + 1) : next,
+          complete: !!cache.complete || atEnd
+        } });
 
-        await chrome.storage.local.set({ historyBlurbs: store, readWorkIds: reads });
-        lastPage = page;
-
-        if (!this._hasNextPage(doc)) break;
+        if (atEnd) break;
         if (page < maxPages) await new Promise(r => setTimeout(r, this.DELAY_MS));
       }
 
-      await chrome.storage.local.set({
-        historyCache: { lastBuiltAt: Date.now(), lastPageFetched: lastPage }
-      });
+      // Only runs that covered the newest pages count as a fresh top-up.
+      const { historyCache } = await chrome.storage.local.get('historyCache');
+      if (startPage === 1 || !historyCache?.lastBuiltAt) {
+        await chrome.storage.local.set({ historyCache: { ...historyCache, lastBuiltAt: Date.now() } });
+      }
     } finally {
       this._building = false;
     }
   },
 
+  // True only on page 1 of the full history (not ?page=5 or ?show=to-read).
+  _isFirstHistoryPage() {
+    const params = new URLSearchParams(location.search);
+    return (params.get('page') || '1') === '1' && !params.has('show')
+        && !!document.querySelector('li.work.blurb');
+  },
+
   async _mergeVisiblePage() {
-    const blurbs = document.querySelectorAll('li.work.blurb');
+    await this._mergeBlurbs(document.querySelectorAll('li.work.blurb'));
+  },
+
+  // Reads storage fresh each time so parallel writers don't overwrite each other's pages.
+  async _mergeBlurbs(blurbs) {
     if (!blurbs.length) return;
 
     const { historyBlurbs, readWorkIds } = await chrome.storage.local.get(['historyBlurbs', 'readWorkIds']);
@@ -95,7 +111,11 @@ ao3e.features.historyCache = {
       const e = this._parseBlurb(b);
       if (!e) return;
       store[e.workId] = e;
-      const prev = reads[e.workId] || 0;
+      // Newer-wins: don't let a stale readings-page timestamp overwrite a fresher
+      // value the service worker already recorded for this work.
+      // Placeholder dates (not a whole minute, see service worker) are replaced.
+      const saved = reads[e.workId] || 0;
+      const prev = saved % 60000 === 0 ? saved : 0;
       const next = e.lastVisited   || 0;
       reads[e.workId] = Math.max(prev, next) || Date.now();
     });

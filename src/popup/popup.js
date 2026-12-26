@@ -116,6 +116,14 @@ function initReadingSpeed() {
 }
 
 function initBrowserHistory() {
+  // Safari has no history API. Check the URL scheme rather than chrome.history,
+  // which is also missing in Chrome/Firefox until the permission is granted.
+  if (location.protocol === 'safari-web-extension:') {
+    $('#browser-history-option').hidden = true;
+    $('#browser-history-note').hidden = true;
+    return;
+  }
+
   const cb = $('#browser-history');
   cb.checked = _settings.useBrowserHistory;
   cb.addEventListener('change', async () => {
@@ -520,14 +528,25 @@ function initWordReplacer() {
 // ── Tab 4: AO3 Wrapped ────────────────────────────────────────────────────
 
 async function initWrapped() {
-  const historyBlurbs = await chrome.storage.local.get('historyBlurbs');
-  const blurbs = historyBlurbs.historyBlurbs || null;
+  // readWorkIds is the full list of read works (same source as "History cache").
+  // historyBlurbs holds the details (words etc.) and can lag behind it.
+  const local = await chrome.storage.local.get(['historyBlurbs', 'readWorkIds', 'username']);
+  const blurbs = local.historyBlurbs || {};
+  const reads  = local.readWorkIds   || {};
+  const allIds = [...new Set([...Object.keys(blurbs), ...Object.keys(reads)])];
+
+  // Year a work was last read, or null if unknown. AO3 dates are whole minutes;
+  // anything else in readWorkIds is a "now" placeholder, not a real visit date.
+  const yearOf = id => {
+    const ts = Math.max(blurbs[id]?.lastVisited || 0, reads[id] % 60000 === 0 ? reads[id] : 0);
+    return ts ? new Date(ts).getFullYear() : null;
+  };
 
   const emptyEl = $('#wrapped-empty');
   const statsEl = $('#wrapped-stats');
   const yearSelect = $('#wrapped-year');
 
-  if (!blurbs || Object.keys(blurbs).length === 0) {
+  if (!Object.keys(blurbs).length && !Object.keys(reads).length) {
     emptyEl.hidden = false;
     return;
   }
@@ -536,9 +555,7 @@ async function initWrapped() {
 
   // Populate year dropdown
   const years = [...new Set(
-    Object.values(blurbs)
-      .map(b => b.lastVisited ? new Date(b.lastVisited).getFullYear() : null)
-      .filter(Boolean)
+    allIds.map(yearOf).filter(Boolean)
   )].sort((a, b) => b - a);
 
   years.forEach(y => {
@@ -549,12 +566,10 @@ async function initWrapped() {
   });
 
   function renderStats(year) {
-    const entries = Object.values(blurbs).filter(b => {
-      if (year === 'all') return true;
-      return b.lastVisited && new Date(b.lastVisited).getFullYear() === Number(year);
-    });
+    const ids = allIds.filter(id => year === 'all' || yearOf(id) === Number(year));
+    const entries = ids.map(id => blurbs[id]).filter(Boolean);
 
-    const ficsRead = entries.length;
+    const ficsRead = ids.length;
     const wordsRead = entries.reduce((sum, b) => sum + (b.words || 0), 0);
     const wpm = _settings.readingSpeedWpm || 238;
     const totalMin = Math.round(wordsRead / wpm);
@@ -576,7 +591,11 @@ async function initWrapped() {
           <span class="ao3e-stat-label">Estimated time:</span>
           <span class="ao3e-stat-value">${timeStr}</span>
         </div>
-      </div>`;
+      </div>
+      ${entries.length < ficsRead ? `<p class="ao3e-empty">
+        Words and time cover ${entries.length.toLocaleString()} of ${ficsRead.toLocaleString()} fics so far.
+        <a href="https://archiveofourown.org/users/${encodeURIComponent(local.username || '')}/readings" target="_blank">Open your AO3 History</a> to index the rest.
+      </p>` : ''}`;
   }
 
   renderStats('all');
