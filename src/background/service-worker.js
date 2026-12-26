@@ -263,6 +263,7 @@ async function checkSavedSearches(force = false) {
     let changed = false;
 
     for (const s of searches) {
+      if (!s?.url) continue; // stray entry from the Safari shared-array bug (see content/storage.js)
       if (!force && s.lastCheckedAt && now - s.lastCheckedAt < SAVED_CHECK_INTERVAL) continue;
       try {
         const ids = await fetchSavedFirstPageIds(s.url); // always date-updated desc

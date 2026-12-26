@@ -8,20 +8,7 @@ let _saveTimer = null;
 
 async function loadSettings() {
   const result = await chrome.storage.sync.get('settings');
-  const DEFAULT = {
-    defaultLanguage: '',
-    readingSpeedWpm: 238,
-    useBrowserHistory: false,
-    wordReplacer: [],
-    blocked: { tags: [], characters: [], relationships: [], authors: [] },
-    blockedTagsScope: 'all',
-    savedSearches: []
-  };
-  _settings = {
-    ...DEFAULT,
-    ...(result.settings || {}),
-    blocked: { ...DEFAULT.blocked, ...((result.settings || {}).blocked || {}) }
-  };
+  _settings = ao3e.normalizeSettings(result.settings); // from content/storage.js
   return _settings;
 }
 
@@ -666,7 +653,7 @@ function escHtml(str) {
   chrome.runtime.sendMessage({ type: 'CHECK_SAVED_SEARCHES' }).catch(() => {});
   setTimeout(async () => {
     const { settings } = await chrome.storage.sync.get('settings');
-    if (settings?.savedSearches) { _settings.savedSearches = settings.savedSearches; renderSaved(); }
+    if (settings?.savedSearches) { _settings.savedSearches = ao3e.normalizeSettings(settings).savedSearches; renderSaved(); }
   }, 4000);
 
   // Tab 3 — Word replacer
