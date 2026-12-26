@@ -14,7 +14,7 @@
 //
 //  Stored in chrome.storage.local only (never sync — too big, and rebuildable):
 //    readWorkIds : { [workId]: lastVisitedMillis }
-//    historySync : { frontierPage, backfillDone, lastRunAt, retryAfter }
+//    historySync : { frontierPage, backfillDone, lastRunAt, retryAfter, datesRepaired }
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AO3_ORIGIN = 'https://archiveofourown.org';
@@ -32,7 +32,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Extract { id, lastVisited } for each work on a readings page. Service workers
 // have no DOM/DOMParser, so we parse the stable markup with regex. Each blurb is
-// <li id="work_NNN" ...> and carries "Last visited: DD Mon YYYY".
+// <li id="work_NNN" ...> and carries "<span>Last visited:</span> DD Mon YYYY".
 function parseReadings(html) {
   const marks = [];
   const re = /id="work_(\d+)"/g;
@@ -43,7 +43,7 @@ function parseReadings(html) {
   for (let i = 0; i < marks.length; i++) {
     const end   = i + 1 < marks.length ? marks[i + 1].idx : html.length;
     const chunk = html.slice(marks[i].idx, end);
-    const dm    = chunk.match(/Last visited:\s*([0-3]?\d \w{3} \d{4})/);
+    const dm    = chunk.match(/Last visited:(?:\s|<[^>]*>)*([0-3]?\d \w{3} \d{4})/);
     let ts = null;
     if (dm) {
       const d = new Date(dm[1]);
@@ -53,6 +53,10 @@ function parseReadings(html) {
   }
   return out;
 }
+
+// AO3 only gives a day, so real dates are whole minutes. Anything else is a
+// Date.now() placeholder saved because the date couldn't be read.
+const isPlaceholderDate = ts => ts % 60000 !== 0;
 
 // AO3 renders <li class="next"><a ...>Next</a></li> only when more pages exist;
 // on the last page the <a> is replaced by a <span>.
@@ -98,6 +102,16 @@ async function syncHistory(username, force = false) {
 
   syncing = true;
 
+  // One-time repair: older versions misread every date and saved "now" instead.
+  // Re-crawl the history once so those works get their real dates.
+  if (!sync.datesRepaired) {
+    if (Object.values(readWorkIds).some(isPlaceholderDate)) {
+      sync.frontierPage = 1;
+      sync.backfillDone = false;
+    }
+    sync.datesRepaired = true;
+  }
+
   let dirty = false; // did readWorkIds actually change? avoids rewriting it on no-op runs
   const upsert = (id, ts) => {
     if (ts === null) {
@@ -106,7 +120,7 @@ async function syncHistory(username, force = false) {
       if (!(id in readWorkIds)) { readWorkIds[id] = now; dirty = true; }
       return;
     }
-    if (!(id in readWorkIds) || ts > readWorkIds[id]) { readWorkIds[id] = ts; dirty = true; }
+    if (!(id in readWorkIds) || ts > readWorkIds[id] || isPlaceholderDate(readWorkIds[id])) { readWorkIds[id] = ts; dirty = true; }
   };
 
   try {
