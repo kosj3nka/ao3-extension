@@ -10,12 +10,16 @@
 //    • Backfill      — only until the whole history is captured once. A bounded
 //                      chunk of pages per visit, throttled, resuming from a saved
 //                      frontier page, so the initial crawl never bursts past
-//                      AO3's rate limit (which returns 429 to the whole IP).
+//                      AO3's rate limit (see shared/ao3-limits.js).
 //
 //  Stored in chrome.storage.local only (never sync — too big, and rebuildable):
 //    readWorkIds : { [workId]: lastVisitedMillis }
 //    historySync : { frontierPage, backfillDone, lastRunAt, retryAfter, datesRepaired }
+//      retryAfter: set when only the history page is unusable (logged out, history off)
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Chrome loads only this file; Firefox and Safari load both from the manifest.
+if (!self.ao3eLimits) importScripts('/src/shared/ao3-limits.js');
 
 const AO3_ORIGIN = 'https://archiveofourown.org';
 
@@ -23,8 +27,8 @@ const PAGE_DELAY_MS         = 1500;            // between page fetches (~40/min,
 const BACKFILL_BUDGET_MS    = 100 * 1000;      // keep backfilling up to ~100s per run (well under the SW lifetime)
 const FORWARD_CAP           = 10;              // safety cap for the forward pass
 const MIN_FORWARD_INTERVAL  = 10 * 60 * 1000;  // re-check top of history at most every 10 min
-const RATE_LIMIT_BACKOFF_MS = 5  * 60 * 1000;  // pause everything 5 min after a 429
-const LOGGED_OUT_BACKOFF_MS = 60 * 1000;       // brief pause if AO3 served a login wall
+const NO_HISTORY_BACKOFF_MS = 60 * 1000;       // brief pause if AO3 served something other than history
+const HISTORY_OFF_BACKOFF_MS = 10 * 60 * 1000; // the user has turned history off in their preferences
 
 let syncing = false; // in-memory single-flight lock (service worker is one instance)
 
@@ -71,13 +75,41 @@ function isLoginWall(url, html) {
   return /\/users\/login/.test(url) || /name="user\[login\]"/.test(html);
 }
 
+// False for maintenance and bot-check pages, which can arrive with status 200 and
+// would otherwise look like the end of the history.
+function isReadingsPage(html) {
+  return /class="[^"]*\breadings-index\b/.test(html);
+}
+
+// Save a visit into the map unless it already has something as good. Returns true
+// if that changed the map.
+function mergeVisit(map, id, ts) {
+  if (ts === null) {
+    // Date parse failed — mark as read for 'ever' mode but never overwrite a real
+    // historical timestamp with Date.now(), which would look like a visit "just now".
+    if (id in map) return false;
+    map[id] = Date.now();
+    return true;
+  }
+  if (id in map && ts <= map[id] && !isPlaceholderDate(map[id])) return false;
+  if (map[id] === ts) return false;
+  map[id] = ts;
+  return true;
+}
+
 async function fetchReadingsPage(user, page) {
   const url  = `${AO3_ORIGIN}/users/${encodeURIComponent(user)}/readings?page=${page}`;
-  const resp = await fetch(url, { credentials: 'include' });
-  if (resp.status === 429) { const e = new Error('rate-limited'); e.rateLimited = true; throw e; }
-  if (!resp.ok)            { const e = new Error('http ' + resp.status); e.stop = true; throw e; }
+  if (!await ao3eLimits.claimCrawl('worker')) throw new Error('a History tab is crawling');
+  const resp = await ao3eLimits.fetch(url);
+  if (!resp.ok) throw new Error('http ' + resp.status);
   const html = await resp.text();
-  if (isLoginWall(resp.url, html)) { const e = new Error('logged-out'); e.loggedOut = true; throw e; }
+  const noHistory = (why, ms) => Object.assign(new Error(why), { retryIn: ms });
+  if (isLoginWall(resp.url, html)) throw noHistory('logged out', NO_HISTORY_BACKOFF_MS);
+  if (!isReadingsPage(html)) {
+    // With history turned off, AO3 redirects to the preferences page.
+    if (/\/preferences/.test(resp.url)) throw noHistory('history is off', HISTORY_OFF_BACKOFF_MS);
+    throw noHistory('not a history page', NO_HISTORY_BACKOFF_MS);
+  }
   return html;
 }
 
@@ -91,16 +123,22 @@ async function loadState() {
 
 async function syncHistory(username, force = false) {
   if (syncing || !username) return;
+  syncing = true;
+  try {
+    await runHistorySync(username, force);
+  } finally {
+    syncing = false;
+  }
+}
 
+async function runHistorySync(username, force) {
   const { readWorkIds, sync } = await loadState();
   const now = Date.now();
 
-  if (now < (sync.retryAfter || 0)) return;                                   // backing off after a 429 (even on force)
+  if (now < (sync.retryAfter || 0) || await ao3eLimits.cooldown()) return;    // backing off (even on force)
   // Throttle automatic re-checks; a manual refresh (force) skips it but still does
   // the cheap incremental forward sync — it never rebuilds from scratch.
   if (!force && sync.backfillDone && now - (sync.lastRunAt || 0) < MIN_FORWARD_INTERVAL) return;
-
-  syncing = true;
 
   // One-time repair: older versions misread every date and saved "now" instead.
   // Re-crawl the history once so those works get their real dates.
@@ -112,15 +150,22 @@ async function syncHistory(username, force = false) {
     sync.datesRepaired = true;
   }
 
-  let dirty = false; // did readWorkIds actually change? avoids rewriting it on no-op runs
+  let learned = 0;   // how many visits were new to us
+  let pending = {};  // visits not saved yet
   const upsert = (id, ts) => {
-    if (ts === null) {
-      // Date parse failed — mark as read for 'ever' mode but never overwrite a real
-      // historical timestamp with Date.now(), which would look like a visit "just now".
-      if (!(id in readWorkIds)) { readWorkIds[id] = now; dirty = true; }
-      return;
+    if (mergeVisit(readWorkIds, id, ts)) { pending[id] = ts; learned++; }
+  };
+  // Merge into what is stored now rather than overwriting it: a History tab may have
+  // added works since we loaded it. Only rewrites the (large) ID map if needed.
+  const save = async () => {
+    const toWrite = { historySync: sync };
+    if (Object.keys(pending).length) {
+      const stored = (await loadState()).readWorkIds;
+      for (const [id, ts] of Object.entries(pending)) mergeVisit(stored, id, ts);
+      toWrite.readWorkIds = stored;
     }
-    if (!(id in readWorkIds) || ts > readWorkIds[id] || isPlaceholderDate(readWorkIds[id])) { readWorkIds[id] = ts; dirty = true; }
+    await chrome.storage.local.set(toWrite);
+    pending = {};
   };
 
   try {
@@ -134,14 +179,13 @@ async function syncHistory(username, force = false) {
       for (let page = 1; page <= FORWARD_CAP; page++) {
         const html  = await fetchReadingsPage(username, page);
         const items = parseReadings(html);
-        if (!items.length) break;
 
-        // Use the dirty flag to detect any update (new ID or fresher re-read timestamp)
+        // Count any update (new ID or fresher re-read timestamp)
         // rather than only tracking new IDs — re-reads of known works update timestamps
         // and may appear on page 2+ after displacing earlier entries.
-        const dirtyBefore = dirty;
+        const before = learned;
         for (const it of items) { upsert(it.id, it.lastVisited); }
-        if (dirty === dirtyBefore || !hasNextPage(html)) break; // nothing changed → caught up
+        if (learned === before || !hasNextPage(html)) break; // nothing changed → caught up
         await sleep(PAGE_DELAY_MS);
       }
     }
@@ -156,20 +200,14 @@ async function syncHistory(username, force = false) {
       let page = sync.frontierPage || 1;
       while (!sync.backfillDone) {
         const html  = await fetchReadingsPage(username, page);
-        const items = parseReadings(html);
-        if (!items.length) {
-          // A logged-in page with no works = genuine end of history (or an empty
-          // history). Login walls throw above, so reaching here is safe to finish.
-          sync.backfillDone = true;
-          break;
-        }
-        for (const it of items) upsert(it.id, it.lastVisited);
+        for (const it of parseReadings(html)) upsert(it.id, it.lastVisited);
         sync.frontierPage = page + 1;
+        // Anything that isn't a history page throws above, so this is the real end.
         if (!hasNextPage(html)) { sync.backfillDone = true; break; }
 
         // Persist progress each page so a worker shutdown never loses ground.
         sync.lastRunAt = Date.now();
-        await chrome.storage.local.set({ readWorkIds, historySync: sync });
+        await save();
 
         if (Date.now() >= deadline) break; // hand off to the next trigger / Refresh
         page++;
@@ -178,17 +216,13 @@ async function syncHistory(username, force = false) {
     }
 
     sync.retryAfter = 0; // clean run — clear any backoff
-  } catch (e) {
-    if (e.rateLimited)    sync.retryAfter = Date.now() + RATE_LIMIT_BACKOFF_MS;
-    else if (e.loggedOut) sync.retryAfter = Date.now() + LOGGED_OUT_BACKOFF_MS;
-    // Other errors: stop this run, keep whatever partial progress we made.
-  } finally {
     sync.lastRunAt = Date.now();
-    // Always persist the tiny sync state; only rewrite the (large) ID map if it changed.
-    const toWrite = { historySync: sync };
-    if (dirty) toWrite.readWorkIds = readWorkIds;
-    await chrome.storage.local.set(toWrite);
-    syncing = false;
+  } catch (e) {
+    // Keep whatever progress we made. AO3 failures have started the shared cooldown.
+    if (e.retryIn) sync.retryAfter = Date.now() + e.retryIn;
+  } finally {
+    await save();
+    await ao3eLimits.releaseCrawl('worker');
   }
 }
 
@@ -238,8 +272,7 @@ async function fetchSavedFirstPageIds(url) {
   u.searchParams.set('work_search[sort_direction]', 'desc');
   u.searchParams.delete('page');
 
-  const resp = await fetch(u.toString(), { credentials: 'include' });
-  if (resp.status === 429) { const e = new Error('rate-limited'); e.rateLimited = true; throw e; }
+  const resp = await ao3eLimits.fetch(u.toString());
   if (!resp.ok) return null;
 
   const html = await resp.text();
@@ -267,9 +300,10 @@ async function checkSavedSearches(force = false) {
       if (!force && s.lastCheckedAt && now - s.lastCheckedAt < SAVED_CHECK_INTERVAL) continue;
       try {
         const ids = await fetchSavedFirstPageIds(s.url); // always date-updated desc
-        if (ids === null) continue;
 
-        if (!ids.length) {
+        if (ids === null) {
+          // This search failed (e.g. a deleted tag). Keep its count, try again later.
+        } else if (!ids.length) {
           s.newCount = 0; s.newIds = [];
         } else if (!s.topId) {
           // First check establishes the marker (top of the date-updated list).
@@ -286,7 +320,11 @@ async function checkSavedSearches(force = false) {
         changed = true;
         await sleep(PAGE_DELAY_MS); // be nice between searches
       } catch (e) {
-        if (e.rateLimited) break; // stop the batch on a 429
+        if (e.paused) {
+          // If this search is what's broken, give the others their turn next time.
+          if (e.status && e.status !== 429) { s.lastCheckedAt = now; changed = true; }
+          break; // the shared cooldown decides when to go on
+        }
       }
     }
 

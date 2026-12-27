@@ -128,6 +128,7 @@ function initBrowserHistory() {
 
 async function initCacheStatus() {
   const statusEl = $('#cache-status');
+  const syncedEl = $('#cache-synced'); // second line, before the Refresh link
   const refreshLink = $('#refresh-cache');
 
   function ago(ms) {
@@ -141,39 +142,56 @@ async function initCacheStatus() {
 
   let pollTimer = null;
 
+  // Returns true while a crawl is running, here or in a History tab.
   async function renderStatus() {
-    const { readWorkIds, historySync } = await chrome.storage.local.get(['readWorkIds', 'historySync']);
+    const { readWorkIds, historySync, historyCache, historyCrawl } = await chrome.storage.local.get(
+      ['readWorkIds', 'historySync', 'historyCache', 'historyCrawl']);
     const count = readWorkIds ? Object.keys(readWorkIds).length : 0;
 
-    if (!count) {
-      statusEl.textContent = 'Not synced yet — open AO3 while logged in';
-      return historySync;
+    const cooldown = await ao3eLimits.cooldown();
+
+    // Either the service worker or the History page can finish the job; the History
+    // page stops at 200 pages, which may not be the end.
+    const finished = historySync?.backfillDone
+                  || (historyCache?.complete && historyCache.lastPageFetched < 200);
+    const running  = !cooldown && historyCrawl?.until > Date.now();
+    const progress = finished ? '' : running ? ' (indexing…)' : ' (not finished)';
+    statusEl.textContent = count
+      ? `${count} read work${count === 1 ? '' : 's'}${progress}`
+      : 'Not synced yet — open AO3 while logged in';
+
+    if (cooldown) {
+      const { why, left } = ao3eLimits.describe(cooldown);
+      syncedEl.textContent = `${why}, try again in ${left} — `;
+    } else {
+      syncedEl.textContent = count && historySync?.lastRunAt ? `synced ${ago(historySync.lastRunAt)} — ` : '';
     }
-    const indexing = !historySync?.backfillDone ? ' (indexing…)' : '';
-    const synced   = historySync?.lastRunAt ? ` · synced ${ago(historySync.lastRunAt)}` : '';
-    statusEl.textContent = `${count} read works cached${indexing}${synced}`;
-    return historySync;
+    return running;
   }
 
-  // While a build is running, re-read every 3s so the count climbs live and then
-  // settles on "synced". Stops when backfill is done or after ~2 min.
+  // While a crawl is running, re-read every 3s so the count climbs live.
   function watchProgress() {
     if (pollTimer) return;
-    let polls = 0;
     pollTimer = setInterval(async () => {
-      const sync = await renderStatus();
-      if (++polls >= 40 || sync?.backfillDone) { clearInterval(pollTimer); pollTimer = null; }
+      if (!await renderStatus()) { clearInterval(pollTimer); pollTimer = null; }
     }, 3000);
   }
 
-  const sync = await renderStatus();
-  if (sync && !sync.backfillDone) watchProgress(); // a build is in progress
+  if (await renderStatus()) watchProgress();
 
-  refreshLink.addEventListener('click', e => {
+  refreshLink.addEventListener('click', async e => {
     e.preventDefault();
+    if (await ao3eLimits.cooldown()) { renderStatus(); return; } // nothing would be sent
     chrome.runtime.sendMessage({ type: 'REFRESH_HISTORY_CACHE' });
-    statusEl.textContent = 'Syncing…';
+    syncedEl.textContent = 'syncing… — ';
     watchProgress();
+  });
+
+  const infoBtn = $('#cache-info-btn');
+  infoBtn.addEventListener('click', () => {
+    const info = $('#cache-info');
+    info.hidden = !info.hidden;
+    infoBtn.setAttribute('aria-expanded', String(!info.hidden));
   });
 }
 
