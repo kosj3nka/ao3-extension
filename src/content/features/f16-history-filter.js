@@ -13,6 +13,7 @@ ao3e.features.historyFilter = {
   _ship:        '',
   _sort:        'lastVisited',
   _page:        1,
+  _matches:     null, // number of filter matches, null when no filter is active
   _PER_PAGE:    20,
   _nativeList:  null,
   _nativePag:   null,
@@ -38,9 +39,9 @@ ao3e.features.historyFilter = {
       if (area !== 'local') return;
       if (changes.historyBlurbs) this._blurbs = changes.historyBlurbs.newValue || {};
       if (changes.historyCache)  this._cache  = changes.historyCache.newValue  || null;
+      this._updateStatus();
       if (changes.historyBlurbs) {
         this._repopulateDropdowns();
-        this._updateStatus();
         if (this._isFilterActive()) this._render();
       }
     });
@@ -192,17 +193,36 @@ ao3e.features.historyFilter = {
     return works;
   },
 
+  // "12 matches · Paused by AO3's rate limit. 640 works so far, resuming in 3 min"
   _updateStatus() {
     if (!this._statusEl) return;
-    const count = Object.keys(this._blurbs).length;
-    if (!this._cache?.lastBuiltAt && count === 0) {
-      this._statusEl.textContent = 'Indexing your history…';
-    } else if (!this._cache?.lastBuiltAt) {
-      this._statusEl.textContent =
-        `Indexing your history… ${count.toLocaleString()} works loaded so far`;
+    const crawl = this._crawlStatus();
+    if (this._matches === null) {
+      this._statusEl.textContent = crawl || `${this._works()} indexed`;
     } else {
-      this._statusEl.textContent = `${count.toLocaleString()} works indexed`;
+      const matches = `${this._matches.toLocaleString()} match${this._matches === 1 ? '' : 'es'}`;
+      this._statusEl.textContent = crawl ? `${matches} · ${crawl}` : matches;
     }
+  },
+
+  _works() {
+    const count = Object.keys(this._blurbs).length;
+    return `${count.toLocaleString()} work${count === 1 ? '' : 's'}`;
+  },
+
+  // What F15 is doing, or '' when the whole history is indexed.
+  _crawlStatus() {
+    const { state, cooldown } = ao3e.features.historyCache;
+    const soFar = `${this._works()} so far`;
+    if (state === 'paused') {
+      const { why, left } = ao3eLimits.describe(cooldown);
+      return `${why}. ${soFar}, resuming in ${left}`;
+    }
+    if (state === 'waiting') return `Indexing in another tab… ${soFar}`;
+    if (state === 'stopped') return `Indexing stopped early. ${soFar}. Click Refresh to continue`;
+    if (!this._cache?.complete) return `Indexing your history… ${soFar}`;
+    if (state === 'crawling') return `Checking for new works… ${this._works()} indexed`;
+    return '';
   },
 
   _render() {
@@ -213,6 +233,7 @@ ao3e.features.historyFilter = {
       if (this._nativePag)  this._nativePag.hidden  = false;
       if (this._resultList) this._resultList.hidden  = true;
       if (this._resultPag)  this._resultPag.hidden   = true;
+      this._matches = null;
       this._updateStatus();
       return;
     }
@@ -226,10 +247,8 @@ ao3e.features.historyFilter = {
     this._nativeList.hidden = true;
     if (this._nativePag) this._nativePag.hidden = true;
 
-    const totalIndexed = Object.keys(this._blurbs).length;
-    const building = !this._cache?.lastBuiltAt;
-    this._statusEl.textContent = `${total.toLocaleString()} match${total === 1 ? '' : 'es'}` +
-      (building ? ` (${totalIndexed.toLocaleString()} indexed so far, still building…)` : '');
+    this._matches = total;
+    this._updateStatus();
 
     if (!this._resultList) {
       this._resultList = document.createElement('ol');
@@ -361,10 +380,6 @@ ao3e.features.historyFilter = {
 
   async _manualRefresh() {
     const hc = ao3e.features.historyCache;
-    if (hc && this._username) {
-      hc._building = false;
-      hc._build(this._username, 5);
-    }
-    this._updateStatus();
+    if (hc && this._username) hc.refresh(this._username);
   }
 };

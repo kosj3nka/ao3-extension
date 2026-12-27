@@ -50,9 +50,14 @@
             <small>Not sure? <a href="https://www.readingsoft.com/" target="_blank">Test your reading speed</a></small>
           </dd>
 
-          <dt id="history-cache-label">History cache</dt>
+          <dt id="history-cache-label">
+            History cache
+            <button type="button" id="cache-info-btn" class="ao3e-info-btn" aria-label="About the history cache" aria-expanded="false" aria-controls="cache-info">i</button>
+          </dt>
           <dd>
-            <span id="cache-status">Not built</span> — <a href="#" id="refresh-cache">Refresh</a>
+            <p id="cache-info" class="ao3e-info" hidden>This extension reads your AO3 History page to know which works you've already read. The first run can be slow, especially if you've read a lot of works. It goes slowly on purpose, so AO3 doesn't block you for sending too many requests.</p>
+            <span id="cache-status">Not built</span><br>
+            <span id="cache-synced"></span><a href="#" id="refresh-cache">Refresh</a>
           </dd>
 
           <dt id="browser-history-option">
@@ -198,6 +203,7 @@
     </div>
   </div>
 
+  <script src="../shared/ao3-limits.js"></script>
   <script src="../content/storage.js"></script>
   <script src="popup.js"></script>
 </body>
