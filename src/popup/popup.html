@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AO3 Enhancer</title>
   <link rel="stylesheet" href="popup.css">
 </head>
@@ -49,19 +50,24 @@
             <small>Not sure? <a href="https://www.readingsoft.com/" target="_blank">Test your reading speed</a></small>
           </dd>
 
-          <dt>
+          <dt id="history-cache-label">
+            History cache
+            <button type="button" id="cache-info-btn" class="ao3e-info-btn" aria-label="About the history cache" aria-expanded="false" aria-controls="cache-info">i</button>
+          </dt>
+          <dd>
+            <p id="cache-info" class="ao3e-info" hidden>This extension reads your AO3 History page to know which works you've already read. The first run can be slow, especially if you've read a lot of works. It goes slowly on purpose, so AO3 doesn't block you for sending too many requests.</p>
+            <span id="cache-status">Not built</span><br>
+            <span id="cache-synced"></span><a href="#" id="refresh-cache">Refresh</a>
+          </dd>
+
+          <dt id="browser-history-option">
             <label>
               <input type="checkbox" id="browser-history">
               Also check browser history
             </label>
           </dt>
-          <dd>
+          <dd id="browser-history-note">
             <small>This extension filters read works with AO3 history and browser history (if you opened the link to a work).</small>
-          </dd>
-
-          <dt>History cache</dt>
-          <dd>
-            <span id="cache-status">Not built</span> — <a href="#" id="refresh-cache">Refresh</a>
           </dd>
 
         </dl>
@@ -192,13 +198,13 @@
       <button class="ao3e-text-btn" id="read-more-toggle">Read more ▾</button>
     </div>
     <div id="read-more-content" hidden>
-      Hi there :3 I hope you enjoy my extension, if you have any comments, complaints or
-      suggestions reach out to me on X:
-      <a href="https://x.com/artemisPoser" target="_blank">@artemisPoser</a>.
-      I have more projects you can check out and support me as a high schooler trying to make ends meet.
+      Hi there :3 I hope you enjoy my extension, if you have any complaints or suggestions leave a comment.
+      I have more projects you can check out (on <a href="https://github.com/kosj3nka/ao3-extension" target="_blank">github</a>) and support me as a student.
     </div>
   </div>
 
+  <script src="../shared/ao3-limits.js"></script>
+  <script src="../content/storage.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

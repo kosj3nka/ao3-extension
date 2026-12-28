@@ -15,18 +15,31 @@ ao3e.DEFAULT_SETTINGS = {
   savedSearches: []
 };
 
+// Merge saved settings over the defaults. Also used by the popup.
+//
+// Safari returns every stored empty array as the SAME array object, so pushing to
+// one list (e.g. wordReplacer) would also push to every other empty list. Building
+// a new array per list prevents that; the filters drop entries that older versions
+// already saved to the wrong list.
+ao3e.normalizeSettings = saved => {
+  const s = JSON.parse(JSON.stringify({ ...ao3e.DEFAULT_SETTINGS, ...(saved || {}) }));
+  const list = (value, isValid) => (Array.isArray(value) ? value : []).filter(isValid);
+  const isText = v => typeof v === 'string';
+
+  s.wordReplacer  = list(s.wordReplacer,  p => isText(p?.find) && isText(p?.replace));
+  s.savedSearches = list(s.savedSearches, q => isText(q?.url));
+  s.blocked = Object.fromEntries(Object.keys(ao3e.DEFAULT_SETTINGS.blocked)
+    .map(key => [key, list(s.blocked?.[key], isText)]));
+  return s;
+};
+
 ao3e.storage = {
   _settings: null,
 
   async getSettings() {
     if (this._settings) return this._settings;
     const result = await chrome.storage.sync.get('settings');
-    const saved = result.settings || {};
-    this._settings = {
-      ...ao3e.DEFAULT_SETTINGS,
-      ...saved,
-      blocked: { ...ao3e.DEFAULT_SETTINGS.blocked, ...(saved.blocked || {}) }
-    };
+    this._settings = ao3e.normalizeSettings(result.settings);
     return this._settings;
   },
 

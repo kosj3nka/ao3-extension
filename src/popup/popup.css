@@ -149,6 +149,36 @@ dt:first-child {
   margin-top: 0.2em;
 }
 
+#history-cache-label {
+  margin-top: 1.4em;
+}
+
+.ao3e-info-btn {
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.2em;
+  padding: 0;
+  border: 1px solid var(--ao3-link);
+  border-radius: 50%;
+  background: none;
+  color: var(--ao3-link);
+  font: bold 0.9em/1 Georgia, serif;
+  cursor: pointer;
+}
+
+.ao3e-info-btn:hover,
+.ao3e-info-btn[aria-expanded="true"] {
+  background: var(--ao3-link);
+  color: #fff;
+}
+
+.ao3e-info {
+  margin: 0.3em 0 0.6em;
+  padding: 0.5em 0.7em;
+  border-left: 3px solid var(--ao3-link);
+  background: var(--ao3-bg-alt);
+}
+
 dd {
   margin: 0.2em 0 0;
 }
@@ -473,7 +503,8 @@ code {
 
 /* ── Cache status ── */
 
-#cache-status {
+#cache-status,
+#cache-synced {
   color: var(--ao3-muted);
 }
 
@@ -582,4 +613,42 @@ code {
 #main::-webkit-scrollbar-thumb {
   background: var(--ao3-border);
   border-radius: 3px;
+}
+
+/* ── Phones (Safari on iPhone) ──
+   Uses the screen width, not the viewport: desktop popups start out narrow and
+   size themselves to the body, so a viewport query could shrink them. */
+
+@media (max-device-width: 500px) {
+  body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+  }
+
+  #header-left {
+    min-width: 0;
+  }
+
+  #tabs {
+    flex-wrap: wrap;
+  }
+
+  /* Fieldsets won't shrink below their contents by default */
+  fieldset {
+    min-width: 0;
+  }
+
+  /* iOS zooms the page when a focused field is smaller than 16px */
+  input[type="text"],
+  input[type="number"],
+  #reading-speed-value,
+  select {
+    font-size: 16px;
+  }
+
+  select {
+    max-width: 100%;
+  }
 }

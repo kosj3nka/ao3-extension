@@ -14,12 +14,13 @@
   "host_permissions": ["*://archiveofourown.org/*"],
   "background": {
     "service_worker": "src/background/service-worker.js",
-    "scripts": ["src/background/service-worker.js"]
+    "scripts": ["src/shared/ao3-limits.js", "src/background/service-worker.js"]
   },
   "content_scripts": [
     {
       "matches": ["*://archiveofourown.org/*"],
       "js": [
+        "src/shared/ao3-limits.js",
         "src/content/storage.js",
         "src/content/features/f1-multi-rating.js",
         "src/content/features/f2-or-tags.js",

@@ -11,7 +11,7 @@ const { version } = manifest;
 console.log(`Building AO3 Enhancer v${version}…\n`);
 
 const EXCLUDE = new Set([
-  'build.js', 'dist', '.git', '.gitignore', 'docs',
+  'build.js', 'build-safari.sh', 'dist', '.git', '.gitignore', 'docs',
   'node_modules', '.github', '.web-ext-artifacts'
 ]);
 

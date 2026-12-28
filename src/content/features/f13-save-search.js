@@ -135,6 +135,7 @@ ao3e.features.saveSearch = {
     const params = new URLSearchParams();
 
     // Native fields + F1 (ao3e_ratings[] live hidden) + F6 (ao3e_hide_read live hiddens).
+    // F2's OR clause is included too: `new FormData` fires its formdata listener.
     // Skip UI-only extension fields that are not part of the results URL.
     new FormData(form).forEach((v, k) => {
       if (String(v).trim() === '') return;
@@ -154,19 +155,6 @@ ao3e.features.saveSearch = {
       const existing = params.get(relKey) || '';
       params.set(relKey, existing ? `${existing}, ${mainShip}` : mainShip);
       params.set('ao3e_main_ship', mainShip);
-    }
-
-    // F2: "any" mode is a radio (ao3e_tag_mode) not in results URL — replicate submit handler.
-    if (form.querySelector('input[name="ao3e_tag_mode"]:checked')?.value === 'any') {
-      const freeformEl = form.querySelector('[name="work_search[freeform_names]"]');
-      const tags = (freeformEl?.value || '').split(',').map(t => t.trim()).filter(Boolean);
-      if (tags.length > 1) {
-        const orClause = '(' + tags.join(' OR ') + ')';
-        const qKey = 'work_search[query]';
-        params.set(qKey, params.get(qKey) ? `${params.get(qKey)} ${orClause}` : orClause);
-        params.delete('work_search[freeform_names]');
-        params.set('ao3e_or_tags', tags.join(','));
-      }
     }
 
     const action = form.getAttribute('action') || '/works';
