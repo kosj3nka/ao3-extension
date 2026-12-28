@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your AO3 Wrap-up — AO3 Enhancer</title>
   <style>
     :root {
@@ -50,7 +51,7 @@
     }
 
     #main {
-      max-width: 800px;
+      max-width: 1200px;
       margin: 2em auto;
       padding: 0 1.5em;
     }
@@ -95,15 +96,13 @@
     }
 
     .top-lists {
-      display: flex;
-      gap: 1.5em;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.6em 1.5em;
       margin-bottom: 2em;
     }
 
     .top-list {
-      flex: 1;
-      min-width: 220px;
       background: #fff;
       border: 1px solid var(--ao3-border);
       border-radius: 4px;
@@ -120,7 +119,7 @@
 
     .top-list ol {
       margin: 0;
-      padding: 0 0 0 1.2em;
+      padding: 0 0 0 1.7em;
     }
 
     .top-list li {
@@ -134,12 +133,45 @@
       font-size: 0.85em;
     }
 
+    /* Sits under the relationships card */
+    .list-toggle {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: start;
+      color: var(--ao3-muted);
+      font-size: 0.85em;
+      cursor: pointer;
+    }
+
+    @media (max-width: 700px) {
+      .top-lists { grid-template-columns: minmax(0, 1fr); }
+      .list-toggle { grid-area: auto; margin-bottom: 0.8em; }
+    }
+
+    .list-toggle input {
+      margin: 0 0.2em 0 0;
+      vertical-align: middle;
+      accent-color: var(--ao3-red);
+    }
+
+    .show-more {
+      margin-top: 0.3em;
+      padding: 0.2em 0;
+      border: 0;
+      background: none;
+      color: var(--ao3-link);
+      font: inherit;
+      font-size: 0.85em;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
     footer {
       border-top: 1px solid var(--ao3-border);
       padding: 1em 2em;
       font-size: 0.85em;
       color: var(--ao3-muted);
-      max-width: 800px;
+      max-width: 1200px;
       margin: 0 auto;
       display: flex;
       gap: 1.5em;
@@ -215,14 +247,18 @@
         <div class="top-list">
           <h2>Top fandoms</h2>
           <ol id="top-fandoms"></ol>
+          <button type="button" class="show-more" data-list="top-fandoms" aria-controls="top-fandoms" aria-expanded="false" hidden>Show more</button>
         </div>
         <div class="top-list">
           <h2>Top relationships</h2>
           <ol id="top-ships"></ol>
+          <button type="button" class="show-more" data-list="top-ships" aria-controls="top-ships" aria-expanded="false" hidden>Show more</button>
         </div>
+        <label class="list-toggle"><input type="checkbox" id="romantic-only" checked autocomplete="off"> Romantic only</label>
         <div class="top-list">
           <h2>Top tags</h2>
           <ol id="top-tags"></ol>
+          <button type="button" class="show-more" data-list="top-tags" aria-controls="top-tags" aria-expanded="false" hidden>Show more</button>
         </div>
       </div>
 

@@ -2,15 +2,30 @@ window.ao3e = window.ao3e || {};
 ao3e.features = ao3e.features || {};
 
 // F2 — "Match: all / any" radio below Additional Tags.
-// "any" puts the tags in Additional Tags for display, but secretly submits them as an OR query.
-// On the results/edit-search page the OR clause is stripped back out of Any Field and the tags
-// are restored to Additional Tags so the user always sees them in the right place.
+// "any" sends the tags as an OR clause in Any Field, plus ao3e_or_tags so they can be put
+// back when the search is edited.
+//
+// AO3 turns Additional Tags into tag chips while the page loads (jquery.tokeninput) and
+// then ignores changes to the underlying input. So we never edit the field: tags go back
+// in through the URL, and AO3 renders them itself.
 ao3e.features.orTags = {
   init(settings) {
+    // Results page: AO3's "Edit Your Search" link repeats the current URL's params.
+    document.querySelectorAll('a[href*="edit_search="]').forEach(link => {
+      link.href = this._editUrl(link.href) || link.href;
+    });
+
     // Must be the advanced search form, not the header search bar
     const form = document.querySelector('form.verbose')
                ?? document.querySelector('select[name="work_search[rating_ids]"]')?.closest('form');
     if (!form) return;
+
+    // Edit page opened without going through the rewritten link (bookmark, old tab)
+    const fixedUrl = this._editUrl(location.href);
+    if (fixedUrl) {
+      location.replace(fixedUrl);
+      return;
+    }
 
     // Use attribute selector (no tag prefix) so it matches both <input> and <textarea>
     const freeformInput = form.querySelector('[name="work_search[freeform_names]"]');
@@ -28,16 +43,17 @@ ao3e.features.orTags = {
     prefix.textContent = 'Match: ';
     wrap.appendChild(prefix);
 
-    const radios = {};
-    ['all', 'any'].forEach((val, i) => {
+    const params = new URLSearchParams(location.search);
+    const mode   = params.get('ao3e_or_tags') ? 'any' : params.get('ao3e_tag_mode');
+
+    ['all', 'any'].forEach(val => {
       const label = document.createElement('label');
       label.style.marginRight = '0.8em';
       const radio = document.createElement('input');
       radio.type  = 'radio';
       radio.name  = 'ao3e_tag_mode';
       radio.value = val;
-      radio.checked = (i === 0); // default: all
-      radios[val] = radio;
+      radio.checked = val === (mode === 'any' ? 'any' : 'all');
       label.appendChild(radio);
       label.appendChild(document.createTextNode(' ' + val));
       wrap.appendChild(label);
@@ -45,67 +61,59 @@ ao3e.features.orTags = {
 
     dd.appendChild(wrap);
 
-    // ── Restore state when arriving on results / Edit Search ──
-    // If ao3e_or_tags is in the URL, the tags were moved to Any Field on the previous submit.
-    // Put them back in Additional Tags and clear the OR clause from Any Field.
-    const params  = new URLSearchParams(location.search);
-    const orTags  = params.get('ao3e_or_tags');
-    if (orTags) {
-      const storedTags = orTags.split(',').map(t => t.trim()).filter(Boolean);
-      const orClause   = '(' + storedTags.join(' OR ') + ')';
-
-      // Pre-select "any"
-      radios['all'].checked = false;
-      radios['any'].checked = true;
-
-      // Restore Additional Tags and notify any AO3 listeners watching the field
-      freeformInput.value = storedTags.join(', ');
-      freeformInput.dispatchEvent(new Event('input',  { bubbles: true }));
-      freeformInput.dispatchEvent(new Event('change', { bubbles: true }));
-
-      // Remove the OR clause from the Any Field so it doesn't confuse the user
-      const queryInput = form.querySelector('[name="work_search[query]"]');
-      if (queryInput) {
-        queryInput.value = queryInput.value
-          .replace(orClause, '')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
-        queryInput.dispatchEvent(new Event('input',  { bubbles: true }));
-      }
-    }
-
-    // ── Submit handler ──
+    // ── Back button ──
+    // Browsers refill the hidden input only after AO3 has drawn its chips, so the tags
+    // would come back invisible. Keep them in this page's URL for AO3 to render instead.
     form.addEventListener('submit', () => {
-      const mode = wrap.querySelector('input[name="ao3e_tag_mode"]:checked')?.value;
-      if (mode !== 'any') return;
-      // Idempotent: a double-submit would append the OR clause a second time and add
-      // a duplicate hidden input — bail out if we've already handled this submit.
-      if (form.querySelector('input[name="ao3e_or_tags"]')) return;
+      const url = new URL(location.href);
+      url.searchParams.set('edit_search', 'true'); // form, not results
+      ['query', 'freeform_names'].map(k => `work_search[${k}]`).forEach(name => {
+        url.searchParams.set(name, form.querySelector(`[name="${name}"]`)?.value || '');
+      });
+      url.searchParams.set('ao3e_tag_mode',
+        wrap.querySelector('input[name="ao3e_tag_mode"]:checked')?.value || 'all');
+      url.searchParams.delete('ao3e_or_tags');
+      history.replaceState(history.state, '', url);
+    });
 
-      const raw  = freeformInput.value.trim();
-      if (!raw) return;
+    // ── Submit ──
+    // Changes only the data being sent, so the form still shows the tags after Back.
+    // Also runs for `new FormData(form)`, which F13 uses to save a search.
+    form.addEventListener('formdata', ({ formData }) => {
+      if (formData.get('ao3e_tag_mode') !== 'any') return;
 
-      const tags = raw.split(',').map(t => t.trim()).filter(Boolean);
+      const tags = this._split(formData.get('work_search[freeform_names]'));
       if (tags.length <= 1) return; // single tag — OR changes nothing
 
-      const orClause   = '(' + tags.join(' OR ') + ')';
-      const queryInput = form.querySelector('input[name="work_search[query]"]');
-      if (!queryInput) return;
-
-      // Append OR clause to the query field (AO3's Elasticsearch supports it)
-      queryInput.value = queryInput.value.trim()
-        ? queryInput.value.trim() + ' ' + orClause
-        : orClause;
-
-      // Clear Additional Tags — the OR clause in query handles the matching
-      freeformInput.value = '';
-
-      // Store the original tags so we can restore them in Edit Search
-      const hidden = document.createElement('input');
-      hidden.type  = 'hidden';
-      hidden.name  = 'ao3e_or_tags';
-      hidden.value = tags.join(',');
-      form.appendChild(hidden);
+      const query = (formData.get('work_search[query]') || '').trim();
+      formData.set('work_search[query]', `${query} ${this._clause(tags)}`.trim());
+      formData.set('work_search[freeform_names]', '');
+      formData.set('ao3e_or_tags', tags.join(','));
     });
+  },
+
+  _split(value) {
+    return (value || '').split(',').map(t => t.trim()).filter(Boolean);
+  },
+
+  _clause(tags) {
+    return '(' + tags.join(' OR ') + ')';
+  },
+
+  // The same URL with the tags moved from Any Field back to Additional Tags,
+  // or null if there is nothing to move.
+  _editUrl(href) {
+    const url    = new URL(href, location.origin);
+    const params = url.searchParams;
+    const tags   = this._split(params.get('ao3e_or_tags'));
+    if (!tags.length || params.get('work_search[freeform_names]')) return null;
+
+    const query = (params.get('work_search[query]') || '')
+      .replace(this._clause(tags), () => '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    params.set('work_search[query]', query);
+    params.set('work_search[freeform_names]', tags.join(','));
+    return url.toString();
   }
 };

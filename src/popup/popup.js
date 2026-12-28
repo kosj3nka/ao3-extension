@@ -8,20 +8,7 @@ let _saveTimer = null;
 
 async function loadSettings() {
   const result = await chrome.storage.sync.get('settings');
-  const DEFAULT = {
-    defaultLanguage: '',
-    readingSpeedWpm: 238,
-    useBrowserHistory: false,
-    wordReplacer: [],
-    blocked: { tags: [], characters: [], relationships: [], authors: [] },
-    blockedTagsScope: 'all',
-    savedSearches: []
-  };
-  _settings = {
-    ...DEFAULT,
-    ...(result.settings || {}),
-    blocked: { ...DEFAULT.blocked, ...((result.settings || {}).blocked || {}) }
-  };
+  _settings = ao3e.normalizeSettings(result.settings); // from content/storage.js
   return _settings;
 }
 
@@ -116,6 +103,14 @@ function initReadingSpeed() {
 }
 
 function initBrowserHistory() {
+  // Safari has no history API. Check the URL scheme rather than chrome.history,
+  // which is also missing in Chrome/Firefox until the permission is granted.
+  if (location.protocol === 'safari-web-extension:') {
+    $('#browser-history-option').hidden = true;
+    $('#browser-history-note').hidden = true;
+    return;
+  }
+
   const cb = $('#browser-history');
   cb.checked = _settings.useBrowserHistory;
   cb.addEventListener('change', async () => {
@@ -133,6 +128,7 @@ function initBrowserHistory() {
 
 async function initCacheStatus() {
   const statusEl = $('#cache-status');
+  const syncedEl = $('#cache-synced'); // second line, before the Refresh link
   const refreshLink = $('#refresh-cache');
 
   function ago(ms) {
@@ -146,39 +142,56 @@ async function initCacheStatus() {
 
   let pollTimer = null;
 
+  // Returns true while a crawl is running, here or in a History tab.
   async function renderStatus() {
-    const { readWorkIds, historySync } = await chrome.storage.local.get(['readWorkIds', 'historySync']);
+    const { readWorkIds, historySync, historyCache, historyCrawl } = await chrome.storage.local.get(
+      ['readWorkIds', 'historySync', 'historyCache', 'historyCrawl']);
     const count = readWorkIds ? Object.keys(readWorkIds).length : 0;
 
-    if (!count) {
-      statusEl.textContent = 'Not synced yet — open AO3 while logged in';
-      return historySync;
+    const cooldown = await ao3eLimits.cooldown();
+
+    // Either the service worker or the History page can finish the job; the History
+    // page stops at 200 pages, which may not be the end.
+    const finished = historySync?.backfillDone
+                  || (historyCache?.complete && historyCache.lastPageFetched < 200);
+    const running  = !cooldown && historyCrawl?.until > Date.now();
+    const progress = finished ? '' : running ? ' (indexing…)' : ' (not finished)';
+    statusEl.textContent = count
+      ? `${count} read work${count === 1 ? '' : 's'}${progress}`
+      : 'Not synced yet — open AO3 while logged in';
+
+    if (cooldown) {
+      const { why, left } = ao3eLimits.describe(cooldown);
+      syncedEl.textContent = `${why}, try again in ${left} — `;
+    } else {
+      syncedEl.textContent = count && historySync?.lastRunAt ? `synced ${ago(historySync.lastRunAt)} — ` : '';
     }
-    const indexing = !historySync?.backfillDone ? ' (indexing…)' : '';
-    const synced   = historySync?.lastRunAt ? ` · synced ${ago(historySync.lastRunAt)}` : '';
-    statusEl.textContent = `${count} read works cached${indexing}${synced}`;
-    return historySync;
+    return running;
   }
 
-  // While a build is running, re-read every 3s so the count climbs live and then
-  // settles on "synced". Stops when backfill is done or after ~2 min.
+  // While a crawl is running, re-read every 3s so the count climbs live.
   function watchProgress() {
     if (pollTimer) return;
-    let polls = 0;
     pollTimer = setInterval(async () => {
-      const sync = await renderStatus();
-      if (++polls >= 40 || sync?.backfillDone) { clearInterval(pollTimer); pollTimer = null; }
+      if (!await renderStatus()) { clearInterval(pollTimer); pollTimer = null; }
     }, 3000);
   }
 
-  const sync = await renderStatus();
-  if (sync && !sync.backfillDone) watchProgress(); // a build is in progress
+  if (await renderStatus()) watchProgress();
 
-  refreshLink.addEventListener('click', e => {
+  refreshLink.addEventListener('click', async e => {
     e.preventDefault();
+    if (await ao3eLimits.cooldown()) { renderStatus(); return; } // nothing would be sent
     chrome.runtime.sendMessage({ type: 'REFRESH_HISTORY_CACHE' });
-    statusEl.textContent = 'Syncing…';
+    syncedEl.textContent = 'syncing… — ';
     watchProgress();
+  });
+
+  const infoBtn = $('#cache-info-btn');
+  infoBtn.addEventListener('click', () => {
+    const info = $('#cache-info');
+    info.hidden = !info.hidden;
+    infoBtn.setAttribute('aria-expanded', String(!info.hidden));
   });
 }
 
@@ -520,14 +533,25 @@ function initWordReplacer() {
 // ── Tab 4: AO3 Wrapped ────────────────────────────────────────────────────
 
 async function initWrapped() {
-  const historyBlurbs = await chrome.storage.local.get('historyBlurbs');
-  const blurbs = historyBlurbs.historyBlurbs || null;
+  // readWorkIds is the full list of read works (same source as "History cache").
+  // historyBlurbs holds the details (words etc.) and can lag behind it.
+  const local = await chrome.storage.local.get(['historyBlurbs', 'readWorkIds', 'username']);
+  const blurbs = local.historyBlurbs || {};
+  const reads  = local.readWorkIds   || {};
+  const allIds = [...new Set([...Object.keys(blurbs), ...Object.keys(reads)])];
+
+  // Year a work was last read, or null if unknown. AO3 dates are whole minutes;
+  // anything else in readWorkIds is a "now" placeholder, not a real visit date.
+  const yearOf = id => {
+    const ts = Math.max(blurbs[id]?.lastVisited || 0, reads[id] % 60000 === 0 ? reads[id] : 0);
+    return ts ? new Date(ts).getFullYear() : null;
+  };
 
   const emptyEl = $('#wrapped-empty');
   const statsEl = $('#wrapped-stats');
   const yearSelect = $('#wrapped-year');
 
-  if (!blurbs || Object.keys(blurbs).length === 0) {
+  if (!Object.keys(blurbs).length && !Object.keys(reads).length) {
     emptyEl.hidden = false;
     return;
   }
@@ -536,9 +560,7 @@ async function initWrapped() {
 
   // Populate year dropdown
   const years = [...new Set(
-    Object.values(blurbs)
-      .map(b => b.lastVisited ? new Date(b.lastVisited).getFullYear() : null)
-      .filter(Boolean)
+    allIds.map(yearOf).filter(Boolean)
   )].sort((a, b) => b - a);
 
   years.forEach(y => {
@@ -549,12 +571,10 @@ async function initWrapped() {
   });
 
   function renderStats(year) {
-    const entries = Object.values(blurbs).filter(b => {
-      if (year === 'all') return true;
-      return b.lastVisited && new Date(b.lastVisited).getFullYear() === Number(year);
-    });
+    const ids = allIds.filter(id => year === 'all' || yearOf(id) === Number(year));
+    const entries = ids.map(id => blurbs[id]).filter(Boolean);
 
-    const ficsRead = entries.length;
+    const ficsRead = ids.length;
     const wordsRead = entries.reduce((sum, b) => sum + (b.words || 0), 0);
     const wpm = _settings.readingSpeedWpm || 238;
     const totalMin = Math.round(wordsRead / wpm);
@@ -576,7 +596,11 @@ async function initWrapped() {
           <span class="ao3e-stat-label">Estimated time:</span>
           <span class="ao3e-stat-value">${timeStr}</span>
         </div>
-      </div>`;
+      </div>
+      ${entries.length < ficsRead ? `<p class="ao3e-empty">
+        Words and time cover ${entries.length.toLocaleString()} of ${ficsRead.toLocaleString()} fics so far.
+        <a href="https://archiveofourown.org/users/${encodeURIComponent(local.username || '')}/readings" target="_blank">Open your AO3 History</a> to index the rest.
+      </p>` : ''}`;
   }
 
   renderStats('all');
@@ -647,7 +671,7 @@ function escHtml(str) {
   chrome.runtime.sendMessage({ type: 'CHECK_SAVED_SEARCHES' }).catch(() => {});
   setTimeout(async () => {
     const { settings } = await chrome.storage.sync.get('settings');
-    if (settings?.savedSearches) { _settings.savedSearches = settings.savedSearches; renderSaved(); }
+    if (settings?.savedSearches) { _settings.savedSearches = ao3e.normalizeSettings(settings).savedSearches; renderSaved(); }
   }, 4000);
 
   // Tab 3 — Word replacer
