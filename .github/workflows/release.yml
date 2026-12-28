@@ -35,6 +35,7 @@ jobs:
             --exclude=".git/*" \
             --exclude=".gitignore" \
             --exclude="docs/*" \
+            --exclude="tests/*" \
             --exclude="node_modules/*" \
             --exclude=".github/*" \
             --exclude=".web-ext-artifacts/*"
@@ -50,7 +51,7 @@ jobs:
             --channel=listed \
             --api-key=${{ secrets.AMO_API_KEY }} \
             --api-secret=${{ secrets.AMO_API_SECRET }} \
-            --ignore-files build.js build-safari.sh dist .git .gitignore docs node_modules .github .web-ext-artifacts
+            --ignore-files build.js build-safari.sh dist .git .gitignore docs tests node_modules .github .web-ext-artifacts
         continue-on-error: true
 
       - name: Build unsigned Firefox zip (fallback)
@@ -60,7 +61,7 @@ jobs:
             --artifacts-dir=dist \
             --filename="ao3e-firefox-${{ steps.version.outputs.version }}.zip" \
             --overwrite-dest \
-            --ignore-files build.js build-safari.sh dist .git .gitignore docs node_modules .github .web-ext-artifacts
+            --ignore-files build.js build-safari.sh dist .git .gitignore docs tests node_modules .github .web-ext-artifacts
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

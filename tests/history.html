@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- Rate-limit and history tests: the real extension code against a simulated AO3 and
+     chrome.storage. Run with: python3 tests/run.py
+     Each scenario starts clean; ?part=N runs one group, no parameter runs them all. -->
+<html lang="en">
+<meta charset="UTF-8">
+<title>AO3 Enhancer tests</title>
+<body><div id="main" class="readings-index"><ol id="list"></ol><ol class="pagination"><li class="next"><a href="#">Next</a></li></ol></div>
+<script>
+// The clock runs 25x faster, so cooldowns of minutes take seconds.
+const realFetch=window.fetch.bind(window);
+const R=Date.now.bind(Date),T0=R(),X=25,realST=setTimeout.bind(window);
+Date.now=()=>Math.round(T0+(R()-T0)*X);
+window.setTimeout=(f,ms)=>realST(f,ms/X);
+const real=ms=>new Promise(r=>realST(r,ms));
+let L={},S={};const ls=[];const cl=x=>x===undefined?x:JSON.parse(JSON.stringify(x));
+const area=(get,name)=>({async get(k){const o=get();const r={};for(const q of [].concat(k))if(q in o)r[q]=cl(o[q]);await real(0);return r},
+ async set(v){const c={};for(const k in v){get()[k]=cl(v[k]);c[k]={newValue:cl(v[k])}}ls.forEach(f=>f(c,name))},async remove(k){delete get()[k]}});
+const ev={addListener(){}};
+window.chrome={storage:{local:area(()=>L,'local'),sync:area(()=>S,'sync'),onChanged:{addListener:f=>ls.push(f)}},runtime:{onInstalled:ev,onMessage:ev,getURL:x=>x},permissions:{}};
+let PAGES=30,mode=()=>null,log=[];
+const day=864e5;
+function html(p,pages=PAGES){let s='<div id="main" class="readings-index dashboard region"><ol>';
+ for(let i=0;i<20;i++){const n=(p-1)*20+i+1;const d=new Date(T0-p*day).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}).replace('Sept','Sep');
+ s+=`<li id="work_${n}" class="reading work blurb group"><h4 class="heading"><a href="/works/${n}">W${n}</a></h4><h4 class="viewed heading"><span>Last visited:</span> ${d} Visited once</h4></li>`}
+ return s+`</ol><ol class="pagination actions pagy"><li class="next">${p<pages?'<a href="#">Next</a>':'<span class="disabled">Next</span>'}</li></ol></div>`}
+window.fetch=async u=>{u=String(u);const p=+(new URL(u).searchParams.get('page')||0);log.push({p,t:Date.now(),u});await real(4);
+ const m=mode(p,u)||{};return {status:m.status||200,ok:!m.status||m.status<400,url:m.url||u,headers:new Headers(m.headers||{}),text:async()=>m.body??html(p)}};
+</script>
+<script src="../src/shared/ao3-limits.js"></script><script src="../src/background/service-worker.js"></script>
+<script src="../src/content/features/f15-history-cache.js"></script><script src="../src/content/features/f16-history-filter.js"></script>
+<script>
+document.getElementById('list').outerHTML=new DOMParser().parseFromString(html(1),'text/html').querySelector('ol').outerHTML;
+const out=[];const ok=(n,c,x)=>out.push((c?'PASS ':'FAIL ')+n+(x!==undefined?' '+JSON.stringify(x):''));
+const hc=ao3e.features.historyCache,hf=ao3e.features.historyFilter;
+const reset=(pages=30)=>{L={username:'u'};S={};log=[];mode=()=>null;PAGES=pages;hc._refreshWanted=false;hc.state='idle';hf._blurbs={};hf._cache=null};
+const st=()=>hf._statusEl.textContent;const n=o=>Object.keys(o||{}).length;
+async function until(f,ms=60000){const e=R()+ms;while(!f()){if(R()>e)return false;await real(3)}return true}
+const parts=[
+async()=>{
+ // 1 429 mid-crawl, pause w/ Retry-After, auto resume
+ let hit=0;mode=p=>p===10&&!hit++?{status:429,headers:{'Retry-After':'120'}}:null;
+ let run=hc._run('u');await until(()=>hc.state==='paused');const s1=st(),c=L.ao3Cooldown,k=log.length;
+ ok('pause status',/Paused by AO3's rate limit\. 180 works so far, resuming in [23] min/.test(s1),s1);
+ ok('retry-after used',Math.abs(c.until-Date.now()-121e3)<10e3);
+ hf._query='w1';hf._render();ok('filter+pause status',/^\d+ matches · Paused/.test(st()),st());hf._query='';hf._render();
+ await syncHistory('u',true);S.settings={savedSearches:[{url:'https://archiveofourown.org/works?a=1'}]};await checkSavedSearches(true);
+ ok('nothing sent during cooldown',log.length===k);
+ await run;ok('auto-resumed to end',L.historyCache.complete&&n(L.historyBlurbs)===600&&log.filter(x=>x.p===9).length===1,log.length);
+ ok('resume waited',log[k].t>=c.until);ok('final status',st()==='600 works indexed',st());ok('cooldown cleared',!L.ao3Cooldown);
+},
+async()=>{
+ // 2 pacing
+ // Checks the pauses the crawler asks for; measuring elapsed time would depend on the computer.
+ // The page count restarts every 5 minutes, so keep it all in one window.
+ reset(200);const naps=[],sleep=hc._sleep,win=ao3eLimits.WINDOW_MS;ao3eLimits.WINDOW_MS=Infinity;hc._sleep=ms=>{naps.push(ms);return sleep(ms)};
+ await hc._run('u');hc._sleep=sleep;ao3eLimits.WINDOW_MS=win;
+ ok('200 pages done',n(L.historyBlurbs)===4000);
+ ok('fast then slow',naps.length===199&&naps.slice(0,150).every(x=>x===600)&&naps.slice(150).every(x=>x===1500),
+  {pauses:naps.length,firstSlow:naps.indexOf(1500),lastFast:naps.lastIndexOf(600)});
+},
+async()=>{
+ // 3 tab preempts worker, merge survives
+ reset();const w=syncHistory('u',true);await until(()=>log.length>=3);const q=hc._run('u');await w;const wl=L.historySync;
+ await q;ok('worker yielded',!wl.backfillDone&&wl.frontierPage<30,wl.frontierPage);ok('no lost reads',n(L.readWorkIds)===600&&n(L.historyBlurbs)===600);
+ await syncHistory('u',true);ok('worker finishes later',L.historySync.backfillDone);
+ // 4 worker blocked by tab; second tab waits
+ reset();L.historyCrawl={owner:'tab-x',until:Date.now()+30e3,windowStart:Date.now(),pages:1};await syncHistory('u',true);ok('worker defers to tab',log.length===0);
+ const r4=hc._run('u');await until(()=>hc.state==='waiting');ok('waiting status',/another tab/.test(st()),st());await r4;ok('takes over after expiry',L.historyCache.complete);
+},
+async()=>{
+ // 5 refresh interrupts a resume
+ reset();L.historyCache={startedAt:T0,lastBuiltAt:T0,nextPage:5,lastPageFetched:4};const r5=hc._run('u');await until(()=>log.length>=3);hc.refresh('u');await r5;
+ const ps=log.map(x=>x.p);ok('refresh goes first, then resumes',ps.indexOf(1)>0&&ps.at(-1)===30&&L.historyCache.complete,ps.slice(0,10));
+ // 6 fake 200 page
+ reset();mode=p=>p===4?{body:'<html>Just a moment</html>'}:null;await syncHistory('u',true);ok('sync not falsely finished',!L.historySync.backfillDone&&L.historySync.frontierPage===4&&L.historySync.retryAfter>Date.now());
+ L.historySync.retryAfter=0;mode=()=>null;await syncHistory('u',true);ok('sync recovers',L.historySync.backfillDone&&n(L.readWorkIds)===600);
+ reset();mode=p=>p===4?{body:'<html>Just a moment</html>'}:null;await hc._run('u');ok('crawl stopped status',/stopped early/.test(st()),st());
+ // 7 history off
+ reset();mode=()=>({url:'https://archiveofourown.org/users/u/preferences',body:'<x>'});await syncHistory('u',true);ok('history off backs off',L.historySync.retryAfter-Date.now()>5*6e4&&!L.ao3Cooldown);
+},
+async()=>{
+ // 8 5xx: escalation, saved search rotation
+ reset();mode=(p,u)=>/bad/.test(u)?{status:503}:null;S.settings={savedSearches:[{url:'https://archiveofourown.org/works?bad=1'},{url:'https://archiveofourown.org/works?good=1'}]};
+ await checkSavedSearches();const a=L.ao3Cooldown;ok('5xx pauses 1 min',a.reason==='unavailable'&&Math.abs(a.until-Date.now()-6e4)<10e3);
+ L.ao3Cooldown.until=0;await checkSavedSearches();ok('other search gets its turn',!!S.settings.savedSearches[1].topId);
+ mode=()=>({status:503});await ao3eLimits.fetch('https://x/').catch(()=>{});L.ao3Cooldown.until=0;await ao3eLimits.fetch('https://x/').catch(()=>{});ok('second failure doubles',Math.abs(L.ao3Cooldown.until-Date.now()-12e4)<10e3);
+ // 9 forward sync goes past page 2
+ reset();L.historySync={frontierPage:31,backfillDone:true,lastRunAt:0,datesRepaired:true};L.readWorkIds=Object.fromEntries([...Array(500)].map((_,i)=>[i+101,T0+9e9-(T0+9e9)%6e4]));await syncHistory('u');ok('catch-up covers 5 new pages',n(L.readWorkIds)===600,log.map(x=>x.p));
+}
+];
+async function main(){
+ reset();await hf.init({});hf._username='u';
+ const part=new URLSearchParams(location.search).get('part');
+ for(const run of part===null?parts:[parts[part]]) await run();
+}
+window.addEventListener('unhandledrejection',e=>out.push('FAIL rejection '+e.reason?.stack));
+main().catch(e=>out.push('FAIL threw '+e.stack)).finally(()=>{
+ const p=document.createElement('pre');p.textContent=out.join('\n');document.body.prepend(p);
+ realFetch('/results',{method:'POST',body:JSON.stringify(out)});
+});
+</script>
+</body>
+</html>

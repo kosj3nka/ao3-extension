@@ -1,0 +1,31 @@
+name: Checks
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Extension lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: npx --yes web-ext@8 lint --source-dir=. --ignore-files build.js build-safari.sh tests
+
+  tests:
+    name: Rate-limit and history tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: python3 tests/run.py
