@@ -143,10 +143,8 @@ async function initCacheStatus() {
 
     const cooldown = await ao3eLimits.cooldown();
 
-    // Either the service worker or the History page can finish the job; the History
-    // page stops at 200 pages, which may not be the end.
-    const finished = historySync?.backfillDone
-                  || (historyCache?.complete && historyCache.lastPageFetched < 200);
+    // Either the service worker or the History page can finish the job.
+    const finished = historySync?.backfillDone || historyCache?.complete;
     const running  = !cooldown && historyCrawl?.until > Date.now();
     const progress = finished ? '' : running ? ' (indexing…)' : ' (not finished)';
     statusEl.textContent = count
@@ -553,6 +551,8 @@ async function initWrapped() {
   }
 
   emptyEl.hidden = true;
+  $('#wrapped-range').hidden = false;
+  $('#open-wrapup').hidden = false;
 
   // Populate year dropdown
   const years = [...new Set(

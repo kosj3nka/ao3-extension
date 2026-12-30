@@ -9,7 +9,6 @@ ao3e.features.historyCache = {
   STALE_MS:  7 * 24 * 60 * 60 * 1000, // re-top-up if older than a week
   MIN_TOP_UP_MS: 10 * 60 * 1000,       // …or than this, if works are missing details
   OVERLAP_MS: 2 * 24 * 60 * 60 * 1000, // how far a top-up reaches back past the last one
-  PAGE_CAP:  200,                      // ~4000 works
   OWNER:     `tab-${Math.random().toString(36).slice(2)}`, // this tab, for the crawl lock
 
   // What this tab is doing, shown by F16:
@@ -120,7 +119,7 @@ ao3e.features.historyCache = {
     const runStart = Date.now();
     let covered = false; // no gap left between page 1 and what was indexed before
     let result  = 'stopped';
-    for (let page = startPage; page <= this.PAGE_CAP; page++) {
+    for (let page = startPage; ; page++) {
       // Refresh wants the newest pages now; this run continues afterwards.
       if (startPage > 1 && this._refreshWanted) { result = 'interrupted'; break; }
 
@@ -150,7 +149,7 @@ ao3e.features.historyCache = {
       if (!blurbs.length && !doc.querySelector('#main.readings-index, .pagination')) break;
 
       const oldest = await this._mergeBlurbs(blurbs);
-      const atEnd  = !this._hasNextPage(doc) || page >= this.PAGE_CAP;
+      const atEnd  = !this._hasNextPage(doc);
 
       // Save progress per page so leaving the History page never loses ground.
       await this._locked(async () => {

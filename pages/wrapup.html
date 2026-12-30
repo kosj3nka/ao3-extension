@@ -199,11 +199,11 @@
       text-decoration: none;
     }
 
+    /* Takes its own line in the footer */
     .cap-note {
-      font-size: 0.82em;
-      color: var(--ao3-muted);
+      flex-basis: 100%;
       font-style: italic;
-      margin-top: 1em;
+      margin: 0;
     }
   </style>
 </head>
@@ -261,16 +261,15 @@
           <button type="button" class="show-more" data-list="top-tags" aria-controls="top-tags" aria-expanded="false" hidden>Show more</button>
         </div>
       </div>
-
-      <p class="cap-note" id="cap-note" hidden>
-        Fic count is accurate, but detailed stats (words, fandoms, tags) are based on your
-        indexed reads only. Visit your <a href="#" id="cap-note-history-link">AO3 History page</a>
-        to index more.
-      </p>
     </div>
   </div>
 
   <footer>
+    <p class="cap-note" id="cap-note" hidden>
+      Fic count is accurate, but detailed stats (words, fandoms, tags) are based on your
+      indexed reads only. Visit your <a href="#" id="cap-note-history-link">AO3 History page</a>
+      to trigger the extension and keep it open until everything is indexed.
+    </p>
     <span>Reading speed: <strong id="footer-wpm">238</strong> wpm — <a href="#" id="change-speed-link">change in popup</a></span>
     <a href="#" id="refresh-link">↻ Refresh data</a>
   </footer>

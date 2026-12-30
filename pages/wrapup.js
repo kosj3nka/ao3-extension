@@ -157,10 +157,9 @@ function isRomantic(tag) {
 
   // Show cap note when indexing hasn't finished (e.g. AO3's rate limit cut it short),
   // or when the service worker has more works than F15 could index
-  // (F15 stores lastPageFetched, not totalPages — old field name was wrong)
   const totalRead   = Object.keys(readWorkIds  || {}).length;
   const totalIndexed = Object.keys(historyBlurbs || {}).length;
-  if (!historyCache?.complete || historyCache.lastPageFetched >= 200 || totalRead > totalIndexed) {
+  if (!historyCache?.complete || totalRead > totalIndexed) {
     document.getElementById('cap-note').hidden = false;
   }
 
@@ -185,7 +184,7 @@ function isRomantic(tag) {
     const entries = ids.map(id => historyBlurbs[id]).filter(Boolean);
 
     // Every indexed work counts, matching "History cache" in the popup. historyBlurbs
-    // may be smaller (capped at 200 pages) and only supplies the detailed stats.
+    // may be smaller (indexing not finished) and only supplies the detailed stats.
     const ficsRead = ids.length;
     const wordsRead = entries.reduce((s, b) => s + (b.words || 0), 0);
     const totalMin = Math.round(wordsRead / wpm);

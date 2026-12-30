@@ -337,8 +337,26 @@ async function checkSavedSearches(force = false) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Older versions stopped indexing details at 200 history pages and called that
+// complete. Reopen those caches once, so the History page continues from page 201.
+async function reopenCappedHistory() {
+  const { historyCache, historyCapRemoved } =
+    await chrome.storage.local.get(['historyCache', 'historyCapRemoved']);
+  if (historyCapRemoved) return;
+  const toWrite = { historyCapRemoved: true };
+  if (historyCache?.complete && historyCache.lastPageFetched >= 200) {
+    toWrite.historyCache = {
+      ...historyCache,
+      complete: false,
+      nextPage: historyCache.lastPageFetched + 1
+    };
+  }
+  await chrome.storage.local.set(toWrite);
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   console.info('[AO3 Enhancer] Service worker installed');
+  reopenCappedHistory();
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
