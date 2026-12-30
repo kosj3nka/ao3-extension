@@ -17,6 +17,7 @@
         <li data-tab="saved" role="tab"><a href="#" tabindex="-1">Saved</a></li>
         <li data-tab="word-replacer" role="tab"><a href="#" tabindex="-1">Word Replacer</a></li>
         <li data-tab="wrapped" role="tab"><a href="#" tabindex="-1">AO3 Wrapped</a></li>
+        <li data-tab="account" role="tab"><a href="#" tabindex="-1">Account</a></li>
       </ul>
     </div>
     <img src="../../icons/cat.png" alt="" id="header-logo">
@@ -47,7 +48,7 @@
               <input type="range" id="reading-speed" min="100" max="600" value="238" step="1">
               <input type="number" id="reading-speed-value" min="100" max="600" value="238"> wpm
             </div>
-            <small>Not sure? <a href="https://www.readingsoft.com/" target="_blank">Test your reading speed</a></small>
+            <small>Not sure? <a href="https://swiftread.com/reading-speed-test" target="_blank">Test your reading speed</a></small>
           </dd>
 
           <dt id="history-cache-label">
@@ -75,7 +76,7 @@
 
       <!-- Block lists -->
       <fieldset>
-        <legend>Always-block lists</legend>
+        <legend>Excluded tags</legend>
 
         <dl>
           <dt>Apply blocked tags on:</dt>
@@ -125,6 +126,19 @@
           <div class="ao3e-chip-list" id="blocked-rels-list"></div>
         </fieldset>
 
+        <!-- Fandoms -->
+        <fieldset>
+          <legend>Fandoms</legend>
+          <div class="ao3e-autocomplete">
+            <div class="ao3e-input-row">
+              <input type="text" id="block-fandom-input" placeholder="Type a fandom…" autocomplete="off">
+              <button class="button" id="block-fandom-add" disabled>Add</button>
+            </div>
+            <ul class="ao3e-dropdown" id="block-fandom-dropdown" hidden></ul>
+          </div>
+          <div class="ao3e-chip-list" id="blocked-fandoms-list"></div>
+        </fieldset>
+
         <!-- Authors (no autocomplete — AO3 has no public user endpoint) -->
         <fieldset>
           <legend>Authors</legend>
@@ -171,14 +185,12 @@
     <div class="tab-content" id="tab-wrapped" role="tabpanel" hidden>
       <fieldset>
         <legend>AO3 Wrapped</legend>
-        <dl>
-          <dt><label for="wrapped-year">Time range</label></dt>
-          <dd>
-            <select id="wrapped-year">
-              <option value="all">All time</option>
-            </select>
-          </dd>
-        </dl>
+        <div id="wrapped-range">
+          <label for="wrapped-year">Time range</label>
+          <select id="wrapped-year">
+            <option value="all">All time</option>
+          </select>
+        </div>
         <div class="ao3e-stats" id="wrapped-stats">
           <p class="ao3e-empty" id="wrapped-empty">
             No history data yet.
@@ -186,6 +198,43 @@
           </p>
         </div>
         <button class="button" id="open-wrapup">📊 View full wrap-up</button>
+      </fieldset>
+    </div>
+
+    <!-- ────────────────────────────────────────────── -->
+    <!-- TAB 5: Account (only asks for interest; there are no accounts yet) -->
+    <!-- ────────────────────────────────────────────── -->
+    <div class="tab-content" id="tab-account" role="tabpanel" hidden>
+      <fieldset>
+        <legend>Want your AO3 Enhancer stuff on every device?</legend>
+        <a href="https://forms.gle/wSzfZj2WbsKGQLJC8" target="_blank" rel="noopener" class="button" id="survey-link">Google Forms survey</a>
+        <p id="survey-note"><small>You don't need to sign in, and leaving your email is optional.</small></p>
+        <p>
+          Imagine your settings, saved searches and read history following you from your laptop
+          to your phone, or to a new browser. If you'd like that, let me know in the survey above!
+        </p>
+        <p>
+          Syncing would be completely optional. Everything the extension does now would stay
+          <strong>100% free</strong>.
+        </p>
+        <p>
+          Your synced data would be end-to-end encrypted. Not even I could see it. And the code
+          would stay public, of course, so anyone can look at it, change it and share it
+          (just not sell it).
+        </p>
+        <p>
+          Although, syncing would have to be a paid option, because the database and other services
+          come with monthly bills. I'm just a student, so I can't cover them on my own. It would also
+          let me put more time and effort into the extension and build more interesting
+          quality-of-life features for everyone (some ideas listed in the survey)!
+        </p>
+        <p>
+          I'd love to keep making AO3 an even better experience, this is such a passion project but
+          everything costs money nowadays. I can't even post it on Safari because the developer
+          account costs $99 (sorry I'm brokey), so even if you don't need syncing that much, your
+          support would mean the world to me and you can consider it an extra support for growing
+          this project &lt;3
+        </p>
       </fieldset>
     </div>
 

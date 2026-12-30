@@ -9,6 +9,7 @@ ao3e.DEFAULT_SETTINGS = {
     tags: [],
     characters: [],
     relationships: [],
+    fandoms: [],
     authors: []
   },
   blockedTagsScope: 'all',

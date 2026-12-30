@@ -659,6 +659,7 @@ function escHtml(str) {
   initBlockList({ inputId: 'block-tag-input',    addBtnId: 'block-tag-add',    dropdownId: 'block-tag-dropdown',  listId: 'blocked-tags-list',    blockKey: 'tags',          autocompleteEndpoint: 'freeform' });
   initBlockList({ inputId: 'block-char-input',   addBtnId: 'block-char-add',   dropdownId: 'block-char-dropdown', listId: 'blocked-chars-list',   blockKey: 'characters',    autocompleteEndpoint: 'character' });
   initBlockList({ inputId: 'block-rel-input',    addBtnId: 'block-rel-add',    dropdownId: 'block-rel-dropdown',  listId: 'blocked-rels-list',    blockKey: 'relationships', autocompleteEndpoint: 'relationship' });
+  initBlockList({ inputId: 'block-fandom-input', addBtnId: 'block-fandom-add', dropdownId: 'block-fandom-dropdown', listId: 'blocked-fandoms-list', blockKey: 'fandoms',     autocompleteEndpoint: 'fandom' });
   initBlockList({ inputId: 'block-author-input', addBtnId: 'block-author-add', dropdownId: null,                  listId: 'blocked-authors-list', blockKey: 'authors',       autocompleteEndpoint: null });
 
   // Tab 2 — Saved
