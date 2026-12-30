@@ -7,20 +7,13 @@ let _settings = null;
 let _saveTimer = null;
 
 async function loadSettings() {
-  const result = await chrome.storage.sync.get('settings');
-  _settings = ao3e.normalizeSettings(result.settings); // from content/storage.js
+  _settings = ao3e.normalizeSettings(await ao3eSettingsStore.load()); // from content/storage.js
   return _settings;
 }
 
 function scheduleSave() {
   clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(async () => {
-    try {
-      await chrome.storage.sync.set({ settings: _settings });
-    } catch {
-      await chrome.storage.local.set({ settings: _settings });
-    }
-  }, 250);
+  _saveTimer = setTimeout(() => ao3eSettingsStore.save(_settings), 250);
 }
 
 // ── Tabs ──────────────────────────────────────────────────────────────────
@@ -346,13 +339,16 @@ async function summarizeSearch(url) {
   const catIds = wsAll('category_ids');
   if (catIds.length) add('Categories', catIds.map(id => SAVED_CATEGORY_NAMES[id] || `#${id}`).join(', '));
 
-  const chars = tags('character_names');
+  // F19 main characters first, then remaining characters (deduped)
+  const mainChars = csv(params.get('ao3e_main_characters') || '');
+  if (mainChars.length) add(mainChars.length > 1 ? 'Main characters' : 'Main character', mainChars.join(', '));
+  const chars = tags('character_names').filter(c => !mainChars.includes(c));
   if (chars.length) add('Characters', chars.join(', '));
 
   // F3 main ship first, then remaining relationships (deduped)
-  const mainShip = params.get('ao3e_main_ship') || '';
-  if (mainShip) add('Main ship', mainShip);
-  const otherShips = tags('relationship_names').filter(s => s !== mainShip);
+  const mainShips = csv(params.get('ao3e_main_ship') || '');
+  if (mainShips.length) add(mainShips.length > 1 ? 'Main ships' : 'Main ship', mainShips.join(', '));
+  const otherShips = tags('relationship_names').filter(s => !mainShips.includes(s));
   if (otherShips.length) add('Relationships', otherShips.join(', '));
 
   // F2 OR-tag mode stores originals in ao3e_or_tags; freeform_names may be absent
@@ -670,7 +666,7 @@ function escHtml(str) {
   // F14: refresh "new" counts in the background, then re-render once they land.
   chrome.runtime.sendMessage({ type: 'CHECK_SAVED_SEARCHES' }).catch(() => {});
   setTimeout(async () => {
-    const { settings } = await chrome.storage.sync.get('settings');
+    const settings = await ao3eSettingsStore.load();
     if (settings?.savedSearches) { _settings.savedSearches = ao3e.normalizeSettings(settings).savedSearches; renderSaved(); }
   }, 4000);
 

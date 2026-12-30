@@ -135,7 +135,8 @@ ao3e.features.saveSearch = {
     const params = new URLSearchParams();
 
     // Native fields + F1 (ao3e_ratings[] live hidden) + F6 (ao3e_hide_read live hiddens).
-    // F2's OR clause is included too: `new FormData` fires its formdata listener.
+    // F2's OR clause, F3's main ships and F19's main characters are included too:
+    // `new FormData` fires their formdata listeners.
     // Skip UI-only extension fields that are not part of the results URL.
     new FormData(form).forEach((v, k) => {
       if (String(v).trim() === '') return;
@@ -148,15 +149,6 @@ ao3e.features.saveSearch = {
       params.set('ao3e_hide_single', '1');
     }
 
-    // F3: main-ship input has no name (display-only) — replicate submit handler.
-    const mainShip = form.querySelector('#ao3e-main-ship-input')?.value?.trim();
-    if (mainShip) {
-      const relKey = 'work_search[relationship_names]';
-      const existing = params.get(relKey) || '';
-      params.set(relKey, existing ? `${existing}, ${mainShip}` : mainShip);
-      params.set('ao3e_main_ship', mainShip);
-    }
-
     const action = form.getAttribute('action') || '/works';
     return `${new URL(action, location.origin).pathname}?${params.toString()}`;
   },
@@ -165,6 +157,8 @@ ao3e.features.saveSearch = {
     try {
       const u = new URL(url, location.origin);
       u.searchParams.delete('page');
+      ao3e.features.mainShip.normalizeParams(u.searchParams);
+      ao3e.features.mainCharacters.normalizeParams(u.searchParams);
       return u.toString();
     } catch {
       return url;

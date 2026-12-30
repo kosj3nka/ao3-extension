@@ -18,8 +18,9 @@
 //      retryAfter: set when only the history page is unusable (logged out, history off)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Chrome loads only this file; Firefox and Safari load both from the manifest.
+// Chrome loads only this file; Firefox and Safari load all of them from the manifest.
 if (!self.ao3eLimits) importScripts('/src/shared/ao3-limits.js');
+if (!self.ao3eSettingsStore) importScripts('/src/shared/settings-store.js');
 
 const AO3_ORIGIN = 'https://archiveofourown.org';
 
@@ -260,7 +261,7 @@ async function getBrowserReadIds() {
 //  work ids ABOVE the saved marker (topId = the top work as of the last visit).
 //  Works above it are new OR updated since then. Throttled per search and run
 //  sequentially with the same AO3-friendly spacing as the history sync. Counts
-//  live on the saved-search entries in chrome.storage.sync.settings.
+//  live on the saved-search entries in the settings (see shared/settings-store.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SAVED_CHECK_INTERVAL = 5 * 60 * 1000; // re-check a saved search at most every 5 min
@@ -288,7 +289,7 @@ async function checkSavedSearches(force = false) {
   if (checkingSaved) return;
   checkingSaved = true;
   try {
-    const { settings } = await chrome.storage.sync.get('settings');
+    const settings = await ao3eSettingsStore.load();
     const searches = settings && settings.savedSearches;
     if (!searches || !searches.length) return;
 
@@ -328,7 +329,7 @@ async function checkSavedSearches(force = false) {
       }
     }
 
-    if (changed) await chrome.storage.sync.set({ settings });
+    if (changed) await ao3eSettingsStore.save(settings, { automatic: true });
   } finally {
     checkingSaved = false;
   }

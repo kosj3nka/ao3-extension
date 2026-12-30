@@ -14,13 +14,14 @@
   "host_permissions": ["*://archiveofourown.org/*"],
   "background": {
     "service_worker": "src/background/service-worker.js",
-    "scripts": ["src/shared/ao3-limits.js", "src/background/service-worker.js"]
+    "scripts": ["src/shared/ao3-limits.js", "src/shared/settings-store.js", "src/background/service-worker.js"]
   },
   "content_scripts": [
     {
       "matches": ["*://archiveofourown.org/*"],
       "js": [
         "src/shared/ao3-limits.js",
+        "src/shared/settings-store.js",
         "src/content/storage.js",
         "src/content/features/f1-multi-rating.js",
         "src/content/features/f2-or-tags.js",
@@ -39,6 +40,7 @@
         "src/content/features/f15-history-cache.js",
         "src/content/features/f16-history-filter.js",
         "src/content/features/f18-wrapup.js",
+        "src/content/features/f19-main-characters.js",
         "src/content/main.js"
       ],
       "run_at": "document_idle"

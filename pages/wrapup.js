@@ -116,8 +116,7 @@ function isRomantic(tag) {
   const { historyBlurbs = {}, historyCache, readWorkIds = {}, settings } = await chrome.storage.local.get([
     'historyBlurbs', 'historyCache', 'readWorkIds'
   ]).then(async local => {
-    const sync = await chrome.storage.sync.get('settings');
-    return { ...local, settings: sync.settings || {} };
+    return { ...local, settings: (await ao3eSettingsStore.load()) || {} };
   });
 
   const wpm = settings.readingSpeedWpm || 238;

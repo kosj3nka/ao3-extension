@@ -44,6 +44,7 @@
     ao3e.features.multiRating?.init(settings);
     ao3e.features.orTags?.init(settings);
     ao3e.features.mainShip?.init(settings);
+    ao3e.features.mainCharacters?.init(settings);
     ao3e.features.defaultLanguage?.init(settings);
     ao3e.features.hideSingle?.init(settings);
     ao3e.features.hideRead?.init(settings);

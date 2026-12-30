@@ -57,7 +57,7 @@ ao3e.features.newCount = {
     match.newIds    = [];
     match.newCount  = 0;
     match.lastRunAt = Date.now();
-    await ao3e.storage.saveSettings(settings);
+    await ao3e.storage.saveSettings(settings, { automatic: true });
   },
 
   _addDot(blurb) {
@@ -79,6 +79,8 @@ ao3e.features.newCount = {
     try {
       const u = new URL(url, location.origin);
       u.searchParams.delete('page');
+      ao3e.features.mainShip.normalizeParams(u.searchParams);
+      ao3e.features.mainCharacters.normalizeParams(u.searchParams);
       const sorted = [...u.searchParams.entries()].sort((a, b) =>
         a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
       return `${u.origin}${u.pathname}?${new URLSearchParams(sorted).toString()}`;

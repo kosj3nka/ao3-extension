@@ -38,19 +38,13 @@ ao3e.storage = {
 
   async getSettings() {
     if (this._settings) return this._settings;
-    const result = await chrome.storage.sync.get('settings');
-    this._settings = ao3e.normalizeSettings(result.settings);
+    this._settings = ao3e.normalizeSettings(await ao3eSettingsStore.load());
     return this._settings;
   },
 
-  async saveSettings(settings) {
+  async saveSettings(settings, options) {
     this._settings = settings;
-    try {
-      await chrome.storage.sync.set({ settings });
-    } catch (e) {
-      // Sync quota exceeded — fall back to local
-      await chrome.storage.local.set({ settings });
-    }
+    await ao3eSettingsStore.save(settings, options);
   },
 
   async getLocal(key) {
